@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Le Coffre Glouton</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pirata+One&display=swap">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#24140c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Coffre Glouton">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icones/icone-32.png">
+<link rel="apple-touch-icon" href="assets/icones/apple-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,6 +32,8 @@
     <h1>Le Coffre<br>Glouton</h1>
     <p>Débarque tes pirates, nourris le coffre, et rattrape tout quand il rote.</p>
     <button id="jouer" class="gros" type="button">Jouer</button>
+    <button id="installer" type="button" hidden>Installer le jeu</button>
+    <p id="aideInstall" hidden>Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ».</p>
     <p class="credits">Graphismes et musiques sous licence CC0 (Kenney, AmberFallStudio, fryhet, Bonsaiheldin, Chasersgaming et d'autres : voir CREDITS.md).</p>
   </section>
 
@@ -54,5 +62,6 @@
 <script src="src/sim.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/main.js"></script>
+<script src="src/installer.js"></script>
 </body>
 </html>

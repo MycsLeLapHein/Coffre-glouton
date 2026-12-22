@@ -11,3 +11,7 @@ Jeu incrémental de butin pirate en pixel art. Double-clique sur `index.html` po
 Réglages d'équilibrage : `src/data.js`. Crédits et licences : `CREDITS.md`.
 
 Sur smartphone : toucher pour débarquer un pirate, glisser le doigt pour ramasser, deux doigts (ou les bords, ou la mini-carte) pour se déplacer.
+
+## Installer
+Sur la version en ligne, le bouton « Installer le jeu » (ou le menu du navigateur) l'ajoute à l'écran d'accueil ou aux applications. Il fonctionne ensuite hors ligne.
+Tout nouveau fichier du jeu doit être ajouté à la liste de `sw.js`.
