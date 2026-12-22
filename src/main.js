@@ -34,9 +34,15 @@ function dimensionner() {
   }
   cv.width = VUE.l; cv.height = VUE.h;
   if (M) placerCam(cam.x, cam.y); else centrer();
+  ajusterRot();
 }
 const centrer = () => placerCam((LARG - VUE.l) / 2, (HAUT - VUE.h) / 2);
 addEventListener('resize', dimensionner);
+// Pendant le Grand Rot la vue est fixée sur le coffre : tout doit retomber à l'écran, hors des boutons.
+function ajusterRot() {
+  if (!M) return;
+  M.zoneRot = { rx: Math.min(330, VUE.l / 2 - 40 * zoom), ry: Math.max(100, Math.min(300, VUE.h / 2 - (mobile ? 110 : 80) * zoom)) };
+}
 function placerCam(x, y) { cam.x = Math.max(0, Math.min(LARG - VUE.l, x)); cam.y = Math.max(0, Math.min(HAUT - VUE.h, y)); }
 
 let S = charger(), M = null, choisi = 'mousse', selection = 'barre', onglet = 'talents', pause = false, fond = null;
@@ -178,7 +184,7 @@ function dessiner() {
     barre((VUE.l - l) / 2, y, l, 14, M.boss.pv / M.boss.max, '#c0392b');
     g.fillStyle = '#fff'; g.fillText(M.region.gardien.nom, VUE.l / 2, y + 12);
   }
-  miniCarte();
+  if (M.phase !== 'rot') miniCarte();
 }
 function miniCarte() {
   const kx = MINI.l / LARG, ky = MINI.h / HAUT;
@@ -355,6 +361,7 @@ function choisirRelique(gardien) {
 
 function partir(relique, gardien) {
   M = nouvelleExpedition(S, relique, gardien);
+  ajusterRot();
   if (mobile) M.st.gant *= 1.5; // le doigt est moins précis que la souris
   doigts.clear(); geste = null; $('pauseBtn').textContent = 'II';
   if (!S.heros[choisi]) choisi = 'mousse';
@@ -374,7 +381,7 @@ function ecranVers(e) {
   const r = cv.getBoundingClientRect();
   return { x: (e.clientX - r.left) * VUE.l / r.width, y: (e.clientY - r.top) * VUE.h / r.height };
 }
-const surMini = (p) => p.x >= MINI.x && p.y >= MINI.y && p.x <= MINI.x + MINI.l && p.y <= MINI.y + MINI.h;
+const surMini = (p) => M.phase !== 'rot' && p.x >= MINI.x && p.y >= MINI.y && p.x <= MINI.x + MINI.l && p.y <= MINI.y + MINI.h;
 const monde = (p) => ({ x: p.x + cam.x, y: p.y + cam.y });
 // Souris : survol pour ramasser, clic pour débarquer.
 // Doigt : glisser pour ramasser, toucher bref pour débarquer, deux doigts pour déplacer la vue.

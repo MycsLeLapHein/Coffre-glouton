@@ -89,6 +89,7 @@ function nouvelleExpedition(s, relique, combatGardien, alea = Math.random) {
     contenu: 0, evolution: 0, appetit: 0, chaine: 0, recharge: 0, spawn: 0,
     restants: st.troupe, gant: { x: -999, y: -999 }, evenements: [], gain: 0, victoire: false,
     stats: { tues: 0, dores: 0, langue: 0 },
+    zoneRot: { rx: 330, ry: 200 }, // où retombent les pièces du Grand Rot (l'affichage l'ajuste à l'écran)
   };
   if (combatGardien) {
     const g = region.gardien;
@@ -282,8 +283,9 @@ function commencerRot(m) {
   m.totalRot = total;
   const n = total > 0 ? Math.min(140, 12 + Math.round(Math.sqrt(total))) : 0;
   for (let i = 0; i < n; i++) {
-    const ang = m.alea() * 6.28, f = 150 + m.alea() * 850;
-    m.pieces.push({ x: COFFRE.x, y: COFFRE.y, vx: Math.cos(ang) * f, vy: Math.sin(ang) * f, v: total / n, vie: 99, vol: 0 });
+    // les pièces restent autour du coffre : 2,12 convertit la distance voulue en vitesse de départ (frottement du Rot)
+    const ang = m.alea() * 6.28, r = (0.2 + 0.8 * Math.sqrt(m.alea())) * 2.12;
+    m.pieces.push({ x: COFFRE.x, y: COFFRE.y, vx: Math.cos(ang) * r * m.zoneRot.rx, vy: Math.sin(ang) * r * m.zoneRot.ry, v: total / n, vie: 99, vol: 0 });
   }
   m.evenements.push('rot');
 }
