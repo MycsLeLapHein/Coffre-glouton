@@ -9,3 +9,5 @@ Jeu incrémental de butin pirate en pixel art. Double-clique sur `index.html` po
 - Au port : l'arbre des talents (équipage, armement, butin, animaux ; un seul animal à bord à la fois), des niveaux sans fin (les 4 îles reviennent en boucle, chacune avec son gardien), et des quêtes (journal du capitaine et contrats), 
 
 Réglages d'équilibrage : `src/data.js`. Crédits et licences : `CREDITS.md`.
+
+Sur smartphone : toucher pour débarquer un pirate, glisser le doigt pour ramasser, deux doigts (ou les bords, ou la mini-carte) pour se déplacer.

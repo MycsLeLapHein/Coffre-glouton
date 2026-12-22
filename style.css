@@ -66,3 +66,53 @@ h1, h2, h3 { font-family: "Pirata One", "Jersey 10", serif; }
 .quete .titre { color: #f0b060; }
 .quete .jauge { display: block; }
 .credits { position: absolute; left: 0; right: 0; bottom: 4px; font-size: .55em; opacity: .55; }
+#pauseBtn { display: none; }
+.doigt { display: none; }
+.toile { position: relative; width: 100%; height: 100%; }
+#cv, button { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; }
+
+/* Smartphone */
+body.mobile { display: block; min-height: 0; overflow: hidden; overscroll-behavior: none; }
+.mobile #jeu { position: fixed; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }
+.mobile .ecran { font-size: 16px; gap: 8px; justify-content: safe center; overflow: auto;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+.mobile .ecran > * { flex-shrink: 0; }
+.mobile .doigt { display: block; }
+.mobile .clavier { display: none; }
+.mobile h1 { font-size: 3.6em; }
+.mobile .credits { position: static; margin-top: 2em; font-size: .7em; }
+.mobile #atelier { justify-content: flex-start; overflow: hidden; }
+.mobile #atelier header { flex-wrap: wrap; gap: 6px; }
+.mobile #atelier header h2 { display: none; }
+.mobile #bourse { width: 100%; margin: 0; }
+.mobile #niveaux { gap: 6px; }
+.mobile #niveaux .niveau { min-width: 0; flex: 1; }
+.mobile #niveaux .ic { display: none; }
+.mobile #arbre, .mobile #quetes { flex: 1 1 0; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.mobile .toile { min-width: 640px; min-height: 340px; }
+.mobile .noeud { width: 44px; height: 44px; }
+.mobile .noeud .ic { width: 28px; height: 28px; }
+.mobile #fiche { gap: 8px; padding: 4px 8px; }
+.mobile footer { width: 100%; gap: 6px; }
+.mobile footer .gros { flex: 1; font-size: 1.15em; padding: .5em .2em; }
+.mobile #choix { flex-direction: column; width: 100%; max-width: 420px; }
+.mobile .relique { width: 100%; padding: .6em; gap: 4px; }
+.mobile .quete .achat { padding: .5em; }
+.mobile #boiteCoffre { left: max(6px, env(safe-area-inset-left)); top: max(6px, env(safe-area-inset-top)); width: 46%; max-width: 230px; font-size: 14px; }
+.mobile #temps { right: max(6px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top)); font-size: 30px; }
+.mobile #langue { right: max(6px, env(safe-area-inset-right)); top: calc(max(6px, env(safe-area-inset-top)) + 62px); font-size: 16px; padding: .6em .8em; }
+.mobile #pauseBtn { display: block; position: absolute; right: 96px; top: max(6px, env(safe-area-inset-top)); width: 44px; height: 44px; font-size: 18px; }
+.mobile #troupe { left: 6px; right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); justify-content: center; gap: 3px; font-size: 14px; }
+.mobile #troupe .carte { min-width: 0; flex: 0 1 56px; padding: 2px 0; }
+.mobile #troupe .carte span { display: none; }
+.mobile #troupe .carte .ic { width: 32px; height: 32px; }
+
+/* Smartphone couché : peu de hauteur */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mobile h1 { font-size: 2.4em; }
+  .mobile #accueil .credits { margin-top: .3em; }
+  .mobile #atelier { gap: 4px; font-size: 14px; }
+  .mobile #bourse { width: auto; margin-right: auto; }
+  .mobile footer .gros { padding: .2em; }
+  .mobile #choix { flex-direction: row; max-width: none; }
+}

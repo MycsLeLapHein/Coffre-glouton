@@ -16,6 +16,27 @@ const VUE = { l: 960, h: 576 }, MINI = { x: 752, y: 453, l: 200, h: 115 };
 const cam = { x: (LARG - VUE.l) / 2, y: (HAUT - VUE.h) / 2 };
 const touches = new Set();
 let souris = null;
+// Téléphone : le jeu remplit l'écran (portrait ou paysage) et se joue au doigt.
+const tactile = matchMedia('(pointer: coarse)');
+let mobile = false, zoom = 1; // zoom : pixels du canevas par pixel d'écran
+function dimensionner() {
+  mobile = tactile.matches || innerWidth < 760;
+  document.body.classList.toggle('mobile', mobile);
+  if (mobile) {
+    const r = $('jeu').getBoundingClientRect();
+    zoom = Math.min((r.width < r.height ? 560 : 540) / Math.min(r.width, r.height), LARG / r.width, HAUT / r.height);
+    VUE.l = Math.round(r.width * zoom); VUE.h = Math.round(r.height * zoom);
+    const l = Math.round(Math.min(r.width * 0.3, 170) * zoom), h = Math.round(l * HAUT / LARG);
+    Object.assign(MINI, { x: VUE.l - l - 8, y: VUE.h - h - Math.round(76 * zoom), l, h });
+  } else {
+    zoom = 1; VUE.l = 960; VUE.h = 576;
+    Object.assign(MINI, { x: 752, y: 453, l: 200, h: 115 });
+  }
+  cv.width = VUE.l; cv.height = VUE.h;
+  if (M) placerCam(cam.x, cam.y); else centrer();
+}
+const centrer = () => placerCam((LARG - VUE.l) / 2, (HAUT - VUE.h) / 2);
+addEventListener('resize', dimensionner);
 function placerCam(x, y) { cam.x = Math.max(0, Math.min(LARG - VUE.l, x)); cam.y = Math.max(0, Math.min(HAUT - VUE.h, y)); }
 
 let S = charger(), M = null, choisi = 'mousse', selection = 'barre', onglet = 'talents', pause = false, fond = null;
@@ -153,8 +174,9 @@ function dessiner() {
   g.beginPath(); g.arc(M.gant.x, M.gant.y, M.st.gant, 0, 7); g.stroke(); g.setLineDash([]);
   g.restore();
   if (M.boss) {
-    barre(280, 16, 400, 14, M.boss.pv / M.boss.max, '#c0392b');
-    g.fillStyle = '#fff'; g.fillText(M.region.gardien.nom, 480, 28);
+    const l = Math.min(400, VUE.l - 40), y = mobile ? Math.round(122 * zoom) : 16;
+    barre((VUE.l - l) / 2, y, l, 14, M.boss.pv / M.boss.max, '#c0392b');
+    g.fillStyle = '#fff'; g.fillText(M.region.gardien.nom, VUE.l / 2, y + 12);
   }
   miniCarte();
 }
@@ -184,7 +206,7 @@ function majHud() {
   $('appBarre').style.width = M.appetit * 100 + '%';
   $('appTxt').textContent = 'Appétit ×' + (1 + M.appetit).toFixed(2);
   $('langue').disabled = M.recharge > 0;
-  $('langue').textContent = M.recharge > 0 ? 'Langue ' + Math.ceil(M.recharge) + ' s' : 'Langue (Espace)';
+  $('langue').textContent = M.recharge > 0 ? 'Langue ' + Math.ceil(M.recharge) + ' s' : mobile ? 'Langue' : 'Langue (Espace)';
   document.querySelectorAll('#troupe small').forEach((s) => { s.textContent = '× ' + M.restants; });
 }
 
@@ -206,13 +228,13 @@ function ecran(nom) {
 }
 
 function accueil() {
-  M = null; fond = peindreFond(infosNiveau(S.niveau)); placerCam(480, 288); ecran('accueil');
+  M = null; fond = peindreFond(infosNiveau(S.niveau)); centrer(); ecran('accueil');
   $('jouer').textContent = S.sorties ? 'Continuer' : 'Jouer';
   Son.musique('accueil');
 }
 
 function atelier() {
-  M = null; fond = peindreFond(infosNiveau(S.niveau)); placerCam(480, 288); ecran('atelier'); Son.musique('port'); sauver();
+  M = null; fond = peindreFond(infosNiveau(S.niveau)); centrer(); ecran('atelier'); Son.musique('port'); sauver();
   $('bourse').textContent = nombre(S.or) + ' pièces d\'or';
   dessinerNiveaux();
   dessinerArbre();
@@ -262,12 +284,14 @@ function dessinerQuetes() {
 const caseX = (col) => 4 + (col - 1) * 10.2, caseY = (lig) => 7 + lig * 17.2;
 const iconeDe = (n, t) => (n.type === 'forge' || n.type === 'barre' || n.type === 'cale' ? t.fiche.ic : t.fiche.tuile);
 function dessinerArbre() {
-  const z = $('arbre'); z.textContent = '';
+  const z = $('arbre'), ancien = z.firstChild && [z.scrollLeft, z.scrollTop]; z.textContent = '';
+  const toile = el('div', 'toile');
+  z.append(toile);
   const NS = 'http://www.w3.org/2000/svg', traits = document.createElementNS(NS, 'svg');
   traits.setAttribute('viewBox', '0 0 100 100'); traits.setAttribute('preserveAspectRatio', 'none');
-  z.append(traits);
+  toile.append(traits);
   for (const [nom, col, lig] of BRANCHES) {
-    const e = el('span', 'branche', nom); e.style.left = caseX(col) + '%'; e.style.top = caseY(lig) + '%'; z.append(e);
+    const e = el('span', 'branche', nom); e.style.left = caseX(col) + '%'; e.style.top = caseY(lig) + '%'; toile.append(e);
   }
   for (const n of ARBRE) {
     const t = talent(S, n), parent = ARBRE.find((x) => x.id === n.parent);
@@ -289,8 +313,10 @@ function dessinerArbre() {
     if (n.type === 'forge') b.append(el('small', '', t.max === Infinity ? 'niv. ' + t.niv : t.niv + '/' + t.max));
     if (n.type === 'familier' && S.familier === n.id) b.append(el('small', '', 'à bord'));
     b.onclick = () => { selection = n.id; dessinerArbre(); };
-    z.append(b);
+    toile.append(b);
   }
+  if (ancien) [z.scrollLeft, z.scrollTop] = ancien;
+  else [z.scrollLeft, z.scrollTop] = [(z.scrollWidth - z.clientWidth) / 2, (z.scrollHeight - z.clientHeight) / 2];
   fiche();
 }
 function fiche() {
@@ -329,8 +355,10 @@ function choisirRelique(gardien) {
 
 function partir(relique, gardien) {
   M = nouvelleExpedition(S, relique, gardien);
+  if (mobile) M.st.gant *= 1.5; // le doigt est moins précis que la souris
+  doigts.clear(); geste = null; $('pauseBtn').textContent = 'II';
   if (!S.heros[choisi]) choisi = 'mousse';
-  fond = peindreFond(M.region); placerCam(480, 288); touches.clear(); souris = null; ecran(null); barreTroupe(); pause = false;
+  fond = peindreFond(M.region); centrer(); touches.clear(); souris = null; ecran(null); barreTroupe(); pause = false;
   Son.musique(gardien ? 'gardien' : M.region.musique);
 }
 
@@ -348,15 +376,44 @@ function ecranVers(e) {
 }
 const surMini = (p) => p.x >= MINI.x && p.y >= MINI.y && p.x <= MINI.x + MINI.l && p.y <= MINI.y + MINI.h;
 const monde = (p) => ({ x: p.x + cam.x, y: p.y + cam.y });
-cv.addEventListener('pointermove', (e) => { if (M) { souris = ecranVers(e); M.gant = surMini(souris) ? { x: -999, y: -999 } : monde(souris); } });
-cv.addEventListener('pointerleave', () => { souris = null; });
+// Souris : survol pour ramasser, clic pour débarquer.
+// Doigt : glisser pour ramasser, toucher bref pour débarquer, deux doigts pour déplacer la vue.
+const doigts = new Map();
+let geste = null;
+cv.addEventListener('pointermove', (e) => {
+  if (!M) return;
+  const p = ecranVers(e), avantP = doigts.get(e.pointerId);
+  if (avantP) doigts.set(e.pointerId, p);
+  if (doigts.size > 1) { if (avantP && !pause) placerCam(cam.x - (p.x - avantP.x) / doigts.size, cam.y - (p.y - avantP.y) / doigts.size); souris = null; return; }
+  if (e.pointerType !== 'mouse' && (!avantP || (geste && geste.minicarte))) return;
+  if (geste && Math.hypot(p.x - geste.x, p.y - geste.y) > 14 * zoom) geste.glisse = true;
+  souris = p; M.gant = surMini(p) ? { x: -999, y: -999 } : monde(p);
+});
+cv.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') souris = null; });
 cv.addEventListener('pointerdown', (e) => {
   if (!M || pause) return;
-  const p = ecranVers(e);
-  if (surMini(p)) return placerCam((p.x - MINI.x) / MINI.l * LARG - VUE.l / 2, (p.y - MINI.y) / MINI.h * HAUT - VUE.h / 2);
+  const p = ecranVers(e), doigt = e.pointerType !== 'mouse';
+  if (doigt) {
+    cv.setPointerCapture(e.pointerId); doigts.set(e.pointerId, p);
+    if (doigts.size > 1) { if (geste) geste.glisse = true; return; }
+  }
+  if (surMini(p)) {
+    geste = doigt ? { x: p.x, y: p.y, t: e.timeStamp, minicarte: true } : null;
+    return placerCam((p.x - MINI.x) / MINI.l * LARG - VUE.l / 2, (p.y - MINI.y) / MINI.h * HAUT - VUE.h / 2);
+  }
   souris = p; M.gant = monde(p);
-  larguer(M, choisi, M.gant.x, M.gant.y);
+  if (doigt) geste = { x: p.x, y: p.y, t: e.timeStamp };
+  else larguer(M, choisi, M.gant.x, M.gant.y);
 });
+function leverDoigt(e) {
+  if (!doigts.delete(e.pointerId)) return;
+  if (doigts.size) return;
+  if (M && !pause && e.type === 'pointerup' && geste && !geste.glisse && !geste.minicarte && e.timeStamp - geste.t < 350) larguer(M, choisi, geste.x + cam.x, geste.y + cam.y);
+  geste = null; souris = null;
+}
+cv.addEventListener('pointerup', leverDoigt);
+cv.addEventListener('pointercancel', leverDoigt);
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
 const DIRECTIONS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
 addEventListener('keyup', (e) => touches.delete(e.code));
 addEventListener('blur', () => touches.clear());
@@ -366,8 +423,9 @@ function bougerCam(dt) {
   let dx = 0, dy = 0;
   for (const k of touches) { dx += DIRECTIONS[k][0]; dy += DIRECTIONS[k][1]; }
   if (souris && !surMini(souris)) {
-    if (souris.x < 24) dx--; else if (souris.x > VUE.l - 24) dx++;
-    if (souris.y < 24) dy--; else if (souris.y > VUE.h - 24) dy++;
+    const bord = (mobile ? 36 : 24) * zoom;
+    if (souris.x < bord) dx--; else if (souris.x > VUE.l - bord) dx++;
+    if (souris.y < bord) dy--; else if (souris.y > VUE.h - bord) dy++;
   }
   if (!dx && !dy) return;
   placerCam(cam.x + Math.sign(dx) * 700 * dt, cam.y + Math.sign(dy) * 700 * dt);
@@ -381,6 +439,7 @@ addEventListener('keydown', (e) => {
   else { const k = herosPossedes()[Number(e.key) - 1]; if (k) { choisi = k; barreTroupe(); } }
 });
 $('langue').onclick = (e) => { e.target.blur(); if (M) langue(M); };
+$('pauseBtn').onclick = (e) => { pause = !pause; e.target.textContent = pause ? '▶' : 'II'; };
 $('jouer').onclick = () => { Son.reprendre(); atelier(); };
 $('sortir').onclick = () => choisirRelique(false);
 $('defi').onclick = () => choisirRelique(true);
@@ -393,7 +452,7 @@ $('effacer').onclick = () => { if (confirm('Effacer la sauvegarde ?')) { S = sau
 let avant = performance.now();
 function boucle(t) {
   const dt = Math.min(0.05, (t - avant) / 1000); avant = t;
-  g.font = '20px "Jersey 10", monospace'; g.textAlign = 'center';
+  g.font = (mobile ? 24 : 20) + 'px "Jersey 10", monospace'; g.textAlign = 'center';
   if (M && M.phase !== 'fini' && !pause) {
     bougerCam(dt);
     avancer(M, dt);
@@ -402,7 +461,7 @@ function boucle(t) {
     if (M.phase === 'fini') bilan();
   }
   dessiner();
-  if (pause) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, VUE.l, VUE.h); g.fillStyle = '#fff'; g.fillText('PAUSE — Échap pour reprendre', VUE.l / 2, VUE.h / 2); }
+  if (pause) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, VUE.l, VUE.h); g.fillStyle = '#fff'; g.fillText(mobile ? 'PAUSE' : 'PAUSE — Échap pour reprendre', VUE.l / 2, VUE.h / 2); }
   requestAnimationFrame(boucle);
 }
-Promise.all(Object.values(images).map((i) => i.decode())).then(() => { accueil(); requestAnimationFrame(boucle); });
+Promise.all(Object.values(images).map((i) => i.decode())).then(() => { dimensionner(); accueil(); requestAnimationFrame(boucle); });

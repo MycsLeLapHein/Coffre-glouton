@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Le Coffre Glouton</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pirata+One&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -19,6 +19,7 @@
     <div class="boite" id="temps"></div>
     <div id="troupe"></div>
     <button id="langue" type="button"></button>
+    <button id="pauseBtn" type="button" aria-label="Pause">II</button>
   </div>
 
   <section class="ecran" id="accueil" hidden>
@@ -40,7 +41,8 @@
   <section class="ecran" id="reliques" hidden>
     <h2>Choisis un porte-bonheur</h2>
     <div id="choix"></div>
-    <p class="fin">Clic : débarquer un pirate · Survol : ramasser · ZQSD, flèches, bords ou mini-carte : se déplacer<br>Espace : la Langue · 1 à 8 : changer de pirate · Échap : pause</p>
+    <p class="fin doigt">Touche : débarquer un pirate · Glisse : ramasser<br>Deux doigts, bords ou mini-carte : se déplacer</p>
+    <p class="fin clavier">Clic : débarquer un pirate · Survol : ramasser · ZQSD, flèches, bords ou mini-carte : se déplacer<br>Espace : la Langue · 1 à 8 : changer de pirate · Échap : pause</p>
   </section>
 
   <section class="ecran" id="bilan" hidden>

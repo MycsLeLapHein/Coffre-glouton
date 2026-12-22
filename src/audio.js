@@ -6,7 +6,7 @@ const Son = {
     if (this.piste === nom) return;
     this.piste = nom;
     if (!this.lecteur) { this.lecteur = new Audio(); this.lecteur.loop = true; this.lecteur.volume = 0.35; }
-    this.lecteur.src = 'assets/musique/' + nom + (nom === 'expedition' ? '.ogg' : '.mp3');
+    this.lecteur.src = 'assets/musique/' + nom + '.mp3';
     this.reprendre();
   },
   reprendre() { if (this.lecteur && !this.muet) this.lecteur.play().catch(() => {}); },

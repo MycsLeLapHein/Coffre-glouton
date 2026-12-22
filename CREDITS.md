@@ -21,7 +21,7 @@ n'est repris.
 | --- | --- | --- | --- |
 | assets/musique/accueil.mp3 | Pirate's Orchestra | Dizzy Crow | https://opengameart.org/content/pirates-orchestra-208 |
 | assets/musique/port.mp3 | Treasure Hunter | TAD | https://opengameart.org/content/treasure-hunter |
-| assets/musique/expedition.ogg | Pirate Game Tune | Tozan | https://opengameart.org/content/pirate-game-tune |
+| assets/musique/expedition.mp3 | Pirate Game Tune | Tozan | https://opengameart.org/content/pirate-game-tune |
 | assets/musique/expedition-2.mp3 | Pirate Adventure | Eldritch Grim | https://opengameart.org/content/pirate-adventure |
 | assets/musique/gardien.mp3 | Pirate Indenture | Eldritch Grim | https://opengameart.org/content/pirate-indenture |
 
