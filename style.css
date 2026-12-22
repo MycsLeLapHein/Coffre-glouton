@@ -65,3 +65,4 @@ h1, h2, h3 { font-family: "Pirata One", "Jersey 10", serif; }
 .quete .desc { flex: 1; display: flex; flex-direction: column; }
 .quete .titre { color: #f0b060; }
 .quete .jauge { display: block; }
+.credits { position: absolute; left: 0; right: 0; bottom: 4px; font-size: .55em; opacity: .55; }
