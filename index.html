@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le Coffre Glouton</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pirata+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="jeu">
+  <canvas id="cv" width="960" height="576" aria-label="Champ de bataille"></canvas>
+
+  <div id="hud" hidden>
+    <div class="boite" id="boiteCoffre">
+      <b id="evoNom"></b><div class="jauge"><i id="evoBarre"></i></div><span id="evoTxt"></span>
+      <div class="jauge rose"><i id="appBarre"></i></div><span id="appTxt"></span>
+    </div>
+    <div class="boite" id="temps"></div>
+    <div id="troupe"></div>
+    <button id="langue" type="button"></button>
+  </div>
+
+  <section class="ecran" id="accueil" hidden>
+    <h1>Le Coffre<br>Glouton</h1>
+    <p>Débarque tes pirates, nourris le coffre, et rattrape tout quand il rote.</p>
+    <button id="jouer" class="gros" type="button">Jouer</button>
+    <p class="fin">Principe inspiré de « Sac sans Fond » de Mathis. Graphismes et musiques sous licence CC0<br>(Kenney, AmberFallStudio, fryhet, Bonsaiheldin, Chasersgaming et d'autres : voir CREDITS.md).</p>
+  </section>
+
+  <section class="ecran" id="atelier" hidden>
+    <header><h2>Le port</h2><b id="bourse"></b><button id="ongletTalents" type="button">Talents</button><button id="ongletQuetes" type="button">Quêtes</button><button id="muet" type="button">Son activé</button><button id="effacer" type="button">Effacer</button></header>
+    <div id="niveaux"></div>
+    <div id="arbre"></div>
+    <div id="fiche"></div>
+    <div id="quetes" hidden></div>
+    <footer><button id="sortir" class="gros" type="button">Lever l'ancre</button><button id="defi" class="gros rouge" type="button"></button></footer>
+  </section>
+
+  <section class="ecran" id="reliques" hidden>
+    <h2>Choisis un porte-bonheur</h2>
+    <div id="choix"></div>
+    <p class="fin">Clic : débarquer un pirate · Survol : ramasser · ZQSD, flèches, bords ou mini-carte : se déplacer<br>Espace : la Langue · 1 à 8 : changer de pirate · Échap : pause</p>
+  </section>
+
+  <section class="ecran" id="bilan" hidden>
+    <h2 id="bilanTitre"></h2><p id="bilanTxt"></p>
+    <button id="retour" class="gros" type="button">Retour au port</button>
+  </section>
+</main>
+<script src="src/data.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

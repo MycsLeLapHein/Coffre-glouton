@@ -1,0 +1,11 @@
+# Le Coffre Glouton
+
+Jeu incrémental de butin pirate en pixel art. Double-clique sur `index.html` pour jouer (navigateur récent).
+
+- Clic : débarquer un pirate. Survol : ramasser les pièces. Le coffre est au centre de l'île.
+- ZQSD / WASD, flèches, souris au bord ou clic sur la mini-carte : se déplacer.
+- Espace : la Langue du coffre (aspire large). 1 à 8 : changer de pirate. Échap : pause.
+- À la fin du chrono, le coffre fait son Grand Rot : rattrape les pièces (celles qui restent valent 40 %).
+- Au port : l'arbre des talents (équipage, armement, butin, animaux ; un seul animal à bord à la fois), des niveaux sans fin (les 4 îles reviennent en boucle, chacune avec son gardien), et des quêtes (journal du capitaine et contrats), 
+
+Réglages d'équilibrage : `src/data.js`. Crédits et licences : `CREDITS.md`.

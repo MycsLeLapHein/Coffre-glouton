@@ -1,0 +1,67 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body { background: #20120c; color: #f7e8c4; font: 20px/1.15 "Jersey 10", monospace; min-height: 100vh; display: grid; place-items: center; }
+#jeu { position: relative; width: min(100vw, 166vh, 1200px); aspect-ratio: 960 / 576; container-type: inline-size; overflow: hidden; user-select: none; }
+canvas { image-rendering: pixelated; }
+#cv { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+button { font: inherit; color: #f7e8c4; background: #6b3f22; border: 3px solid #20120c; box-shadow: inset 0 0 0 2px #c89a5a; padding: .3em .7em; cursor: pointer; }
+button:hover:not(:disabled) { background: #8a552e; }
+button:disabled { opacity: .5; cursor: default; }
+.gros { font-size: 1.4em; background: #1f6a72; box-shadow: inset 0 0 0 2px #6fc4c8; }
+.gros.rouge { background: #8a2f34; box-shadow: inset 0 0 0 2px #f08a7a; }
+.boite { position: absolute; background: #3a2214e6; border: 3px solid #20120c; padding: .3em .6em; pointer-events: none; }
+#boiteCoffre { left: 8px; top: 8px; width: 24%; font-size: .85em; }
+#temps { right: 8px; top: 8px; font-size: 2em; }
+.jauge { height: 9px; background: #20120c; margin: 3px 0; }
+.jauge i { display: block; height: 100%; width: 0; background: #ffd34d; }
+.jauge.rose i { background: #ff6f91; }
+#troupe { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 4px; font-size: clamp(10px, 1.6cqw, 20px); }
+.carte { display: flex; flex-direction: column; align-items: center; font-size: .75em; }
+.carte.choisi, #atelier header button.choisi { box-shadow: inset 0 0 0 3px #ffd34d; }
+#langue { position: absolute; right: 8px; top: 68px; font-size: .9em; }
+.ecran { position: absolute; inset: 0; background: #24140ce0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2cqw; padding: 1.5cqw; text-align: center; font-size: clamp(12px, 2cqw, 23px); }
+h1 { font-size: 4em; line-height: .9; color: #ffd34d; text-shadow: 4px 4px 0 #7a2f34; font-weight: 400; }
+h2 { font-size: 2em; font-weight: 400; color: #ffd34d; }
+h3 { font-weight: 400; color: #f0b060; margin-bottom: 4px; }
+.fin { font-size: .8em; opacity: .7; }
+#atelier { justify-content: flex-start; }
+#atelier header { display: flex; align-items: center; gap: 1em; width: 100%; }
+#bourse { margin-right: auto; font-size: 1.4em; }
+#regions { display: flex; gap: 6px; width: 100%; }
+.region { flex: 1; display: flex; align-items: center; gap: 6px; font-size: .85em; }
+#arbre { position: relative; width: 100%; flex: 1; min-height: 0; }
+#arbre svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#arbre line { stroke: #6b4a30; stroke-width: 3; vector-effect: non-scaling-stroke; }
+#arbre line.pris { stroke: #ffd34d; }
+.noeud { position: absolute; transform: translate(-50%, -50%); width: 5cqw; height: 5cqw; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.noeud .ic { width: 3cqw; height: 3cqw; }
+.noeud.pris { background: #8a6a22; }
+.noeud.achetable { box-shadow: inset 0 0 0 3px #7fe08a; }
+.noeud.choisi { box-shadow: 0 0 0 3px #fff; }
+.noeud.ferme { filter: grayscale(1) brightness(.55); }
+.noeud:hover:not(:disabled) { background: #a5702f; }
+.noeud small { position: absolute; bottom: -.7em; font-size: .7em; background: #20120c; padding: 0 .3em; white-space: nowrap; }
+.branche { position: absolute; transform: translate(-50%, -50%); color: #f0b060; font-family: "Pirata One", serif; font-size: 1.3em; }
+#fiche { display: flex; align-items: center; gap: 1em; width: 100%; background: #3a2214; border: 3px solid #20120c; padding: .3em .8em; text-align: left; }
+#fiche .ic { width: 2.4em; height: 2.4em; flex: none; }
+#fiche .desc { flex: 1; display: flex; flex-direction: column; }
+#fiche em { font-style: normal; color: #ffd34d; }
+.achat { background: #1f6a72; }
+footer { display: flex; gap: 1em; }
+#choix { display: flex; gap: 2cqw; }
+.relique { width: 24cqw; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 1em; }
+h1, h2, h3 { font-family: "Pirata One", "Jersey 10", serif; }
+.relique { border-radius: 3px; }
+#troupe .carte { min-width: 4.6em; padding: .2em; }
+#troupe .carte .ic { width: 2em; height: 2em; }
+#niveaux { display: flex; align-items: center; justify-content: center; gap: .8em; width: 100%; }
+#niveaux .niveau { display: flex; flex-direction: column; min-width: 22em; }
+#niveaux small { opacity: .8; font-size: .85em; }
+#niveaux .ic { width: 2em; height: 2em; }
+#temps { text-align: center; }
+#temps small { display: block; font-size: .45em; opacity: .8; }
+#quetes { width: 100%; flex: 1; min-height: 0; overflow: auto; display: grid; gap: 6px; align-content: start; }
+.quete { display: flex; align-items: center; gap: 1em; background: #3a2214; border: 3px solid #20120c; padding: .3em .8em; text-align: left; }
+.quete .desc { flex: 1; display: flex; flex-direction: column; }
+.quete .titre { color: #f0b060; }
+.quete .jauge { display: block; }

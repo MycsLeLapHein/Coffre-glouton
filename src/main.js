@@ -1,0 +1,408 @@
+// Affichage, entrées et écrans.
+'use strict';
+const CLE = 'coffre-glouton/v1';
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, texte) => { const e = document.createElement(tag); if (cls) e.className = cls; if (texte !== undefined) e.textContent = texte; return e; };
+const cv = $('cv'), g = cv.getContext('2d');
+
+const images = {};
+const charge = (nom, src) => { images[nom] = new Image(); images[nom].src = 'assets/img/' + src + '.png'; };
+for (const n of ['donjon', 'creatures']) charge(n, n);
+for (const n of ['palmier', 'navire', 'piece', 'pile', 'tileset_v6', ...new Set(Object.values(A).map((s) => s.f))]) charge(n, 'pirate/' + n);
+charge('icones', 'pirate/icon_sheet');
+const COLONNES = { donjon: 12, creatures: 10, icones: 8 };
+// La caméra montre une partie de l'île (le canevas fait 960 × 576).
+const VUE = { l: 960, h: 576 }, MINI = { x: 752, y: 453, l: 200, h: 115 };
+const cam = { x: (LARG - VUE.l) / 2, y: (HAUT - VUE.h) / 2 };
+const touches = new Set();
+let souris = null;
+function placerCam(x, y) { cam.x = Math.max(0, Math.min(LARG - VUE.l, x)); cam.y = Math.max(0, Math.min(HAUT - VUE.h, y)); }
+
+let S = charger(), M = null, choisi = 'mousse', selection = 'barre', onglet = 'talents', pause = false, fond = null;
+
+function charger() {
+  try { const s = JSON.parse(localStorage.getItem(CLE)); if (s && s.v === 1) return migrer(Object.assign(sauvegardeNeuve(), s)); } catch (e) { /* sauvegarde illisible : on repart de zéro */ }
+  return sauvegardeNeuve();
+}
+const sauver = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) { /* stockage refusé */ } };
+
+function nombre(n) {
+  n = Math.floor(n);
+  if (n < 10000) return String(n);
+  const unites = ['', ' k', ' M', ' Md', ' B', ' Bd', ' T'];
+  let i = 0;
+  while (n >= 1000 && i < unites.length - 1) { n /= 1000; i++; }
+  return (n >= 1000 ? n.toExponential(2) : n.toFixed(n < 100 ? 2 : 1)) + unites[i];
+}
+
+function tuile(ctx, ref, x, y, t) {
+  if (!Array.isArray(ref)) return void ctx.drawImage(images[ref.f], (ref.repos[2] || 0) * ref.c, ref.repos[0] * ref.h, ref.c, ref.h, x, y, t, t);
+  const [feuille, n] = ref, c = COLONNES[feuille];
+  ctx.drawImage(images[feuille], (n % c) * 16, Math.floor(n / c) * 16, 16, 16, x, y, t, t);
+}
+function icone(ref, taille = 40) {
+  const c = el('canvas', 'ic'); c.width = c.height = taille;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; tuile(x, ref, 0, 0, taille);
+  return c;
+}
+
+// L'île de la région, dessinée une seule fois.
+function peindreFond(region) {
+  const ile = region.niveau % REGIONS.length;
+  const c = document.createElement('canvas'); c.width = LARG; c.height = HAUT;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  let graine = 7 + ile * 101;
+  const a = () => (graine = (graine * 48271) % 2147483647) / 2147483647;
+  x.fillStyle = region.mer; x.fillRect(0, 0, LARG, HAUT);
+  x.fillStyle = 'rgba(255,255,255,.18)';
+  for (let k = 0; k < 420; k++) { const px = Math.floor(a() * LARG / 4) * 4, py = Math.floor(a() * HAUT / 4) * 4; x.fillRect(px, py, 16, 4); x.fillRect(px + 16, py + 4, 16, 4); }
+  // contours en « marches d'escalier » pour garder le grain pixel
+  const phase = a() * 6;
+  const rivage = (marge, couleur) => {
+    x.fillStyle = couleur;
+    for (let py = 0; py < HAUT; py += 8) for (let px = 0; px < LARG; px += 8) {
+      const dx = (px + 4 - COFFRE.x) / (ILE.rx + marge), dy = (py + 4 - COFFRE.y) / (ILE.ry + marge), ang = Math.atan2(dy, dx);
+      if (Math.hypot(dx, dy) < 1 + 0.025 * Math.sin(ang * 7 + phase) + 0.015 * Math.sin(ang * 17)) x.fillRect(px, py, 8, 8);
+    }
+  };
+  rivage(72, 'rgba(255,255,255,.35)'); rivage(48, '#a98a62'); rivage(34, region.sable);
+  const tache = (cx, cy, r, couleur) => {
+    x.fillStyle = couleur;
+    for (let py = -r; py < r; py += 8) for (let px = -r * 2; px < r * 2; px += 8) if (Math.hypot(px / 2, py) < r * (0.85 + a() * 0.2)) x.fillRect(cx + px, cy + py, 8, 8);
+  };
+  const auHasard = (min, max) => { const ang = a() * 6.28, r = min + (max - min) * Math.sqrt(a()); return [Math.round(COFFRE.x + Math.cos(ang) * ILE.rx * r), Math.round(COFFRE.y + Math.sin(ang) * ILE.ry * r)]; };
+  for (let k = 0; k < 16; k++) tache(...auHasard(0.3, 0.75), 30 + a() * 60, region.herbe);
+  tache(COFFRE.x, COFFRE.y, 70, '#b9935f');
+  // rochers, troncs, crâne, corail et herbes découpés dans la planche de décor
+  const objets = [[113, 21, 14, 10], [113, 37, 14, 10], [113, 50, 14, 12], [81, 19, 30, 11], [81, 35, 30, 11], [113, 81, 15, 14], [113, 98, 15, 14], [49, 18, 5, 5], [59, 24, 5, 5]];
+  for (let k = 0; k < 170; k++) {
+    const [sx, sy, sl, sh] = objets[k < 90 ? 7 + (k % 2) : Math.floor(a() * 7)], [px, py] = auHasard(0.18, 0.98);
+    x.drawImage(images.tileset_v6, sx, sy, sl, sh, px, py, sl * 3, sh * 3);
+  }
+  const palmiers = Array.from({ length: region.palmiers }, () => auHasard(0.55, 1)).sort((p, q) => p[1] - q[1]);
+  for (const [px, py] of palmiers) {
+    x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(px, py, 34, 10, 0, 0, 7); x.fill();
+    x.drawImage(images.palmier, px - 62, py - 126, 125, 130);
+  }
+  x.drawImage(images.navire, 40, HAUT - 160, 536, 135);
+  return c;
+}
+
+function sprite(ref, x, y, echelle, o = {}) {
+  let t = 16 * echelle, l = t, h = t, src = null;
+  if (!Array.isArray(ref)) {
+    const [ligne, n, debut = 0] = o.attaque ? ref.attaque : o.marche ? ref.marche : ref.repos;
+    src = [Math.floor((o.temps || 0) * (o.attaque ? 16 : 8)) % n * ref.c + debut * ref.c, ligne * ref.h, ref.c, ref.h];
+    // les grandes planches (32 px) ont de la marge autour du personnage
+    const k = ref.c === 32 && ref.h === 32 ? 0.7 : 1;
+    l = ref.c * echelle * k; h = ref.h * echelle * k;
+  }
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, y + h * 0.42, l * 0.3, h * 0.1, 0, 0, 7); g.fill();
+  g.save(); g.translate(Math.round(x), Math.round(y - (o.saut || 0)));
+  if (o.gauche) g.scale(-1, 1);
+  if (o.filtre) g.filter = o.filtre;
+  if (src) g.drawImage(images[ref.f], ...src, -l / 2, -h / 2, l, h); else tuile(g, ref, -t / 2, -t / 2, t);
+  g.restore();
+}
+
+function dessiner() {
+  g.imageSmoothingEnabled = false;
+  g.save(); g.translate(-Math.round(cam.x), -Math.round(cam.y));
+  g.drawImage(fond, 0, 0);
+  if (!M) { g.restore(); return; }
+  if (M.boss && M.boss.onde < 1.2) {
+    g.fillStyle = 'rgba(255,90,60,.25)'; g.beginPath(); g.arc(M.boss.x, M.boss.y, 120, 0, 7); g.fill();
+  }
+  for (const p of M.pieces) {
+    if (p.vie < 3 && Math.floor(p.vie * 8) % 2) continue;
+    g.drawImage(images[p.v >= 4 * M.region.or ? 'pile' : 'piece'], Math.round(p.x - 20), Math.round(p.y - 20), 40, 40);
+  }
+  // Le Coffre Glouton, au centre de l'île, grossit à chaque évolution.
+  const evo = EVOLUTIONS[M.evolution], t = 72 + M.evolution * 14;
+  const coffre = { y: COFFRE.y, dessin: () => {
+    g.fillStyle = evo.couleur; g.globalAlpha = 0.35; g.beginPath(); g.arc(COFFRE.x, COFFRE.y, t * 0.62 + Math.sin(M.t * 4) * 3, 0, 7); g.fill(); g.globalAlpha = 1;
+    tuile(g, ['donjon', M.phase === 'rot' || M.chaine > 0.9 ? 92 : 89], COFFRE.x - t / 2, COFFRE.y - t / 2, t);
+  } };
+  for (const a of [...M.monstres, ...M.heros, coffre].sort((a, b) => a.y - b.y)) {
+    if (a.dessin) a.dessin();
+    else if (a.type) {
+      const t0 = HEROS[a.type].tuile;
+      sprite(t0, a.x, a.y, 2.8, { attaque: a.frappe > 0, marche: a.marche, gauche: a.gauche, temps: M.t, saut: a.marche ? Math.abs(Math.sin(M.t * 10)) * 3 : 0 });
+      if (a.stun > 0) { g.fillStyle = '#ffe96a'; g.fillText('✶ ✶', a.x, a.y - 30); }
+    } else {
+      const filtre = a.touche > 0 ? 'brightness(2.5)' : a.dore ? 'sepia(1) saturate(6) brightness(1.3)' : null;
+      sprite(a.tuile, a.x, a.y, a.taille * (a.boss ? 1.2 : 1.25), { marche: true, gauche: Math.cos(a.cap) < 0, temps: M.t + a.max % 1 + a.taille, filtre });
+      if (a.lent > 0) { g.fillStyle = 'rgba(160,220,255,.35)'; g.beginPath(); g.arc(a.x, a.y, 16, 0, 7); g.fill(); }
+      if (a.pv < a.max && !a.boss) barre(a.x - 18, a.y - a.taille * 10 - 8, 36, 4, a.pv / a.max, '#e0524a');
+    }
+  }
+  const p = M.pet;
+  if (p) {
+    const vole = p.type === 'perroquet' ? 18 + Math.sin(M.t * 8) * 5 : p.saute > 0 ? Math.sin(p.saute / 0.7 * Math.PI) * 50 : 0;
+    sprite(FAMILIERS[p.type].tuile, p.x, p.y, p.type === 'requin' && p.saute > 0 ? 6 : 2.6, { marche: true, gauche: p.gauche, temps: M.t, saut: vole });
+  }
+  for (const t of M.tirs) { g.fillStyle = t.h.tir; g.beginPath(); g.arc(t.x, t.y, t.h.zone ? 8 : 4, 0, 7); g.fill(); }
+  for (const f of M.effets) {
+    g.globalAlpha = f.vie / f.max; g.strokeStyle = f.c; g.lineWidth = 4;
+    g.beginPath(); g.arc(f.x, f.y, f.r * (1.2 - f.vie / f.max * 0.5), 0, 7); g.stroke(); g.globalAlpha = 1;
+  }
+  for (const x of M.textes) {
+    g.globalAlpha = Math.min(1, x.vie * 2); g.fillStyle = '#20120c'; const txt = typeof x.t === 'number' ? nombre(x.t) : x.t; g.fillText(txt, x.x + 2, x.y + 2); g.fillStyle = x.c; g.fillText(txt, x.x, x.y); g.globalAlpha = 1;
+  }
+  g.strokeStyle = 'rgba(255,255,255,.85)'; g.setLineDash([6, 6]); g.lineWidth = 2;
+  g.beginPath(); g.arc(M.gant.x, M.gant.y, M.st.gant, 0, 7); g.stroke(); g.setLineDash([]);
+  g.restore();
+  if (M.boss) {
+    barre(280, 16, 400, 14, M.boss.pv / M.boss.max, '#c0392b');
+    g.fillStyle = '#fff'; g.fillText(M.region.gardien.nom, 480, 28);
+  }
+  miniCarte();
+}
+function miniCarte() {
+  const kx = MINI.l / LARG, ky = MINI.h / HAUT;
+  g.fillStyle = '#20120c'; g.fillRect(MINI.x - 4, MINI.y - 4, MINI.l + 8, MINI.h + 8);
+  g.drawImage(fond, MINI.x, MINI.y, MINI.l, MINI.h);
+  const point = (o, couleur, t) => { g.fillStyle = couleur; g.fillRect(MINI.x + o.x * kx - t / 2, MINI.y + o.y * ky - t / 2, t, t); };
+  for (const p of M.pieces) point(p, '#ffd34d', 2);
+  for (const e of M.monstres) point(e, '#d63a2f', e.boss ? 8 : 3);
+  for (const h of M.heros) point(h, '#ffffff', 4);
+  point(COFFRE, '#8a4b1e', 8);
+  g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(MINI.x + cam.x * kx, MINI.y + cam.y * ky, VUE.l * kx, VUE.h * ky);
+}
+function barre(x, y, l, h, part, couleur) {
+  g.fillStyle = '#20120c'; g.fillRect(x - 2, y - 2, l + 4, h + 4);
+  g.fillStyle = couleur; g.fillRect(x, y, l * Math.max(0, part), h);
+}
+
+function majHud() {
+  const evo = EVOLUTIONS[M.evolution], suivant = EVOLUTIONS[M.evolution + 1];
+  $('temps').textContent = Math.max(0, M.temps).toFixed(1);
+  $('temps').append(el('small', '', 'Niveau ' + (M.region.niveau + 1)));
+  $('evoNom').textContent = evo.nom + ' ×' + evo.mult;
+  $('evoTxt').textContent = M.phase === 'rot' ? 'GRAND ROT ! +' + nombre(M.gain) : nombre(M.contenu) + (suivant ? ' / ' + nombre(suivant.seuil) : '');
+  $('evoBarre').style.width = (suivant ? Math.min(100, (M.contenu - evo.seuil) / (suivant.seuil - evo.seuil) * 100) : 100) + '%';
+  $('appBarre').style.width = M.appetit * 100 + '%';
+  $('appTxt').textContent = 'Appétit ×' + (1 + M.appetit).toFixed(2);
+  $('langue').disabled = M.recharge > 0;
+  $('langue').textContent = M.recharge > 0 ? 'Langue ' + Math.ceil(M.recharge) + ' s' : 'Langue (Espace)';
+  document.querySelectorAll('#troupe small').forEach((s) => { s.textContent = '× ' + M.restants; });
+}
+
+const herosPossedes = () => Object.keys(HEROS).filter((k) => S.heros[k]);
+function barreTroupe() {
+  const z = $('troupe'); z.textContent = '';
+  herosPossedes().forEach((k, i) => {
+    const b = el('button', 'carte' + (k === choisi ? ' choisi' : ''));
+    b.title = HEROS[k].nom;
+    b.append(icone(HEROS[k].tuile), el('span', '', (i + 1) + ' · ' + HEROS[k].nom), el('small'));
+    b.onclick = () => { choisi = k; barreTroupe(); };
+    z.append(b);
+  });
+}
+
+function ecran(nom) {
+  for (const e of document.querySelectorAll('.ecran')) e.hidden = e.id !== nom;
+  $('hud').hidden = nom !== null;
+}
+
+function accueil() {
+  M = null; fond = peindreFond(infosNiveau(S.niveau)); placerCam(480, 288); ecran('accueil');
+  $('jouer').textContent = S.sorties ? 'Continuer' : 'Jouer';
+  Son.musique('accueil');
+}
+
+function atelier() {
+  M = null; fond = peindreFond(infosNiveau(S.niveau)); placerCam(480, 288); ecran('atelier'); Son.musique('port'); sauver();
+  $('bourse').textContent = nombre(S.or) + ' pièces d\'or';
+  dessinerNiveaux();
+  dessinerArbre();
+  const attente = aReclamer(S);
+  $('ongletQuetes').textContent = 'Quêtes' + (attente ? ' (' + attente + ' !)' : '');
+  $('ongletTalents').classList.toggle('choisi', onglet === 'talents');
+  $('ongletQuetes').classList.toggle('choisi', onglet === 'quetes');
+  $('arbre').hidden = $('fiche').hidden = onglet !== 'talents';
+  $('quetes').hidden = onglet !== 'quetes';
+  if (onglet === 'quetes') dessinerQuetes();
+  $('defi').textContent = 'Défier ' + infosNiveau(S.niveau).gardien.nom;
+}
+
+// Choix du niveau : on peut rejouer les anciens, et avancer en battant le gardien.
+function dessinerNiveaux() {
+  const z = $('niveaux'); z.textContent = '';
+  const info = infosNiveau(S.niveau);
+  const fleche = (texte, cible, titre) => {
+    const b = el('button', 'fleche', texte);
+    b.title = titre; b.id = titre === 'Niveau suivant' ? 'suivant' : titre === 'Niveau précédent' ? 'precedent' : 'dernier';
+    b.disabled = cible < 0 || cible > S.debloque || cible === S.niveau;
+    b.onclick = () => { S.niveau = cible; atelier(); };
+    return b;
+  };
+  const centre = el('span', 'niveau');
+  centre.append(el('b', '', 'Niveau ' + (S.niveau + 1) + ' · ' + info.nom), el('small', '', S.niveau < S.debloque ? 'Gardien vaincu ✓' : 'Bats ' + info.gardien.nom + ' pour passer au niveau suivant'));
+  z.append(fleche('◀', S.niveau - 1, 'Niveau précédent'), icone(info.gardien.tuile, 40), centre, fleche('▶', S.niveau + 1, 'Niveau suivant'), fleche('⏭', S.debloque, 'Dernier niveau'));
+}
+
+function dessinerQuetes() {
+  const z = $('quetes'); z.textContent = '';
+  const ligne = (titre, texte, q, i) => {
+    const l = el('div', 'quete'), m = el('span', 'desc'), jauge = el('span', 'jauge'), plein = el('i');
+    plein.style.width = Math.min(100, q.fait / q.but * 100) + '%'; jauge.append(plein);
+    m.append(el('small', 'titre', titre), el('b', '', texte), jauge, el('small', '', nombre(q.fait) + ' / ' + nombre(q.but)));
+    const b = el('button', 'achat', (q.fait >= q.but ? 'Récupérer ' : 'Prime : ') + nombre(q.prime));
+    b.disabled = q.fait < q.but;
+    b.onclick = () => { if (reclamer(S, i)) { Son.jouer('evolution'); atelier(); } };
+    l.append(m, b); z.append(l);
+  };
+  const h = histoire(S);
+  ligne('Journal du capitaine', h.texte, h, -1);
+  quetes(S).contrats.forEach((c, i) => ligne('Contrat', texteContrat(c, nombre), c, i));
+}
+
+// Arbre des talents : un clic sur une case affiche sa fiche en dessous.
+const caseX = (col) => 4 + (col - 1) * 10.2, caseY = (lig) => 7 + lig * 17.2;
+const iconeDe = (n, t) => (n.type === 'forge' || n.type === 'barre' || n.type === 'cale' ? t.fiche.ic : t.fiche.tuile);
+function dessinerArbre() {
+  const z = $('arbre'); z.textContent = '';
+  const NS = 'http://www.w3.org/2000/svg', traits = document.createElementNS(NS, 'svg');
+  traits.setAttribute('viewBox', '0 0 100 100'); traits.setAttribute('preserveAspectRatio', 'none');
+  z.append(traits);
+  for (const [nom, col, lig] of BRANCHES) {
+    const e = el('span', 'branche', nom); e.style.left = caseX(col) + '%'; e.style.top = caseY(lig) + '%'; z.append(e);
+  }
+  for (const n of ARBRE) {
+    const t = talent(S, n), parent = ARBRE.find((x) => x.id === n.parent);
+    if (parent) {
+      const l = document.createElementNS(NS, 'line');
+      for (const [k, v] of [['x1', caseX(parent.col)], ['y1', caseY(parent.lig)], ['x2', caseX(n.col)], ['y2', caseY(n.lig)]]) l.setAttribute(k, v);
+      if (t.niv) l.classList.add('pris');
+      traits.append(l);
+    }
+    const b = el('button', 'noeud');
+    b.dataset.id = n.id;
+    b.title = t.fiche.nom;
+    b.style.left = caseX(n.col) + '%'; b.style.top = caseY(n.lig) + '%';
+    if (!t.ouvert) b.classList.add('ferme');
+    if (t.niv) b.classList.add('pris');
+    if (t.ouvert && t.prix !== null && S.or >= t.prix) b.classList.add('achetable');
+    if (n.id === selection) b.classList.add('choisi');
+    b.append(icone(iconeDe(n, t)));
+    if (n.type === 'forge') b.append(el('small', '', t.max === Infinity ? 'niv. ' + t.niv : t.niv + '/' + t.max));
+    if (n.type === 'familier' && S.familier === n.id) b.append(el('small', '', 'à bord'));
+    b.onclick = () => { selection = n.id; dessinerArbre(); };
+    z.append(b);
+  }
+  fiche();
+}
+function fiche() {
+  const z = $('fiche'), n = ARBRE.find((x) => x.id === selection), t = talent(S, n);
+  z.textContent = '';
+  const texte = el('span', 'desc');
+  texte.append(el('b', '', t.fiche.nom + (n.type === 'forge' ? ' · niveau ' + t.niv + (t.max === Infinity ? '' : '/' + t.max) : '')), el('small', '', t.fiche.texte));
+  z.append(icone(iconeDe(n, t)), texte);
+  if (!t.ouvert) z.append(el('em', '', 'D\'abord : ' + t.manque));
+  else if (t.prix !== null) {
+    const b = el('button', 'achat', (t.niv ? 'Améliorer' : 'Débloquer') + ' · ' + nombre(t.prix));
+    b.disabled = S.or < t.prix;
+    b.onclick = () => { if (acheter(S, n)) { Son.jouer('evolution'); atelier(); } };
+    z.append(b);
+  } else if (n.type === 'familier') {
+    const abord = S.familier === n.id;
+    const b = el('button', 'achat', abord ? 'Retirer' : 'Embarquer');
+    b.onclick = () => { S.familier = abord ? null : n.id; atelier(); };
+    z.append(b);
+  } else z.append(el('em', '', 'Acquis ✓'));
+}
+
+// Avant chaque sortie : une relique parmi trois.
+function choisirRelique(gardien) {
+  const z = $('choix'); z.textContent = '';
+  const tas = [...RELIQUES];
+  for (let i = 0; i < 3; i++) {
+    const r = tas.splice(Math.floor(Math.random() * tas.length), 1)[0];
+    const b = el('button', 'relique');
+    b.append(icone(r.ic, 64), el('b', '', r.nom), el('small', '', r.texte));
+    b.onclick = () => partir(r.id, gardien);
+    z.append(b);
+  }
+  ecran('reliques');
+}
+
+function partir(relique, gardien) {
+  M = nouvelleExpedition(S, relique, gardien);
+  if (!S.heros[choisi]) choisi = 'mousse';
+  fond = peindreFond(M.region); placerCam(480, 288); touches.clear(); souris = null; ecran(null); barreTroupe(); pause = false;
+  Son.musique(gardien ? 'gardien' : M.region.musique);
+}
+
+function bilan() {
+  const m = M; sauver(); ecran('bilan');
+  $('bilanTitre').textContent = m.victoire ? m.region.gardien.nom + ' est vaincu !' : 'Retour au port';
+  $('bilanTxt').textContent = '+' + nombre(m.gain) + ' pièces · ' + EVOLUTIONS[m.evolution].nom + (m.victoire ? ' · Niveau ' + (m.region.niveau + 2) + ' ouvert' : '') + (aReclamer(S) ? ' · Quête à récupérer !' : '');
+  if (m.victoire) S.niveau = m.region.niveau + 1;
+  sauver();
+}
+
+function ecranVers(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * VUE.l / r.width, y: (e.clientY - r.top) * VUE.h / r.height };
+}
+const surMini = (p) => p.x >= MINI.x && p.y >= MINI.y && p.x <= MINI.x + MINI.l && p.y <= MINI.y + MINI.h;
+const monde = (p) => ({ x: p.x + cam.x, y: p.y + cam.y });
+cv.addEventListener('pointermove', (e) => { if (M) { souris = ecranVers(e); M.gant = surMini(souris) ? { x: -999, y: -999 } : monde(souris); } });
+cv.addEventListener('pointerleave', () => { souris = null; });
+cv.addEventListener('pointerdown', (e) => {
+  if (!M || pause) return;
+  const p = ecranVers(e);
+  if (surMini(p)) return placerCam((p.x - MINI.x) / MINI.l * LARG - VUE.l / 2, (p.y - MINI.y) / MINI.h * HAUT - VUE.h / 2);
+  souris = p; M.gant = monde(p);
+  larguer(M, choisi, M.gant.x, M.gant.y);
+});
+const DIRECTIONS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+addEventListener('keyup', (e) => touches.delete(e.code));
+addEventListener('blur', () => touches.clear());
+// Déplacement : ZQSD / WASD (touches physiques), flèches, ou souris au bord de l'écran.
+function bougerCam(dt) {
+  if (M.phase === 'rot') return placerCam(cam.x + (COFFRE.x - VUE.l / 2 - cam.x) * dt * 8, cam.y + (COFFRE.y - VUE.h / 2 - cam.y) * dt * 8);
+  let dx = 0, dy = 0;
+  for (const k of touches) { dx += DIRECTIONS[k][0]; dy += DIRECTIONS[k][1]; }
+  if (souris && !surMini(souris)) {
+    if (souris.x < 24) dx--; else if (souris.x > VUE.l - 24) dx++;
+    if (souris.y < 24) dy--; else if (souris.y > VUE.h - 24) dy++;
+  }
+  if (!dx && !dy) return;
+  placerCam(cam.x + Math.sign(dx) * 700 * dt, cam.y + Math.sign(dy) * 700 * dt);
+  if (souris) M.gant = monde(souris);
+}
+addEventListener('keydown', (e) => {
+  if (!M || M.phase === 'fini') return;
+  if (DIRECTIONS[e.code]) { e.preventDefault(); touches.add(e.code); }
+  else if (e.code === 'Space') { e.preventDefault(); if (!pause) langue(M); }
+  else if (e.code === 'Escape') pause = !pause;
+  else { const k = herosPossedes()[Number(e.key) - 1]; if (k) { choisi = k; barreTroupe(); } }
+});
+$('langue').onclick = (e) => { e.target.blur(); if (M) langue(M); };
+$('jouer').onclick = () => { Son.reprendre(); atelier(); };
+$('sortir').onclick = () => choisirRelique(false);
+$('defi').onclick = () => choisirRelique(true);
+$('retour').onclick = atelier;
+$('ongletTalents').onclick = () => { onglet = 'talents'; atelier(); };
+$('ongletQuetes').onclick = () => { onglet = 'quetes'; atelier(); };
+$('muet').onclick = (e) => { Son.basculer(); e.target.textContent = Son.muet ? 'Son coupé' : 'Son activé'; };
+$('effacer').onclick = () => { if (confirm('Effacer la sauvegarde ?')) { S = sauvegardeNeuve(); sauver(); accueil(); } };
+
+let avant = performance.now();
+function boucle(t) {
+  const dt = Math.min(0.05, (t - avant) / 1000); avant = t;
+  g.font = '20px "Jersey 10", monospace'; g.textAlign = 'center';
+  if (M && M.phase !== 'fini' && !pause) {
+    bougerCam(dt);
+    avancer(M, dt);
+    M.evenements.splice(0).forEach((e) => Son.jouer(e));
+    majHud();
+    if (M.phase === 'fini') bilan();
+  }
+  dessiner();
+  if (pause) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, VUE.l, VUE.h); g.fillStyle = '#fff'; g.fillText('PAUSE — Échap pour reprendre', VUE.l / 2, VUE.h / 2); }
+  requestAnimationFrame(boucle);
+}
+Promise.all(Object.values(images).map((i) => i.decode())).then(() => { accueil(); requestAnimationFrame(boucle); });
