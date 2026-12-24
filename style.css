@@ -29,28 +29,43 @@ h3 { font-weight: 400; color: #f0b060; margin-bottom: 4px; }
 #bourse { margin-right: auto; font-size: 1.4em; }
 #regions { display: flex; gap: 6px; width: 100%; }
 .region { flex: 1; display: flex; align-items: center; gap: 6px; font-size: .85em; }
-#barreArbre { display: flex; align-items: center; gap: 6px; width: 100%; font-size: .8em; }
+#barreArbre { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px; width: 100%; font-size: .72em; }
+#tout { background: #1f6a72; }
+/* onglet Talents sur ordinateur : la roue occupe toute la fenêtre */
+body.plein:not(.mobile) #jeu { width: 100vw; height: 100vh; aspect-ratio: auto; }
+body.plein:not(.mobile) #cv { object-fit: cover; }
+body.plein:not(.mobile) .ecran { font-size: clamp(14px, 1.5vw, 22px); }
 #barreArbre .compte { margin-right: auto; color: #ffd34d; font-size: 1.2em; font-weight: 400; }
 #barreArbre .loupe { min-width: 2.2em; }
-#arbre { width: 100%; flex: 1; min-height: 0; overflow: auto; cursor: grab; border: 3px solid #20120c; background: #1a0e08aa; }
-.cadre { position: relative; overflow: hidden; }
+#arbre { width: 100%; flex: 1; min-height: 0; overflow: auto; cursor: grab; border: 3px solid #20120c; background: #10232ce6; }
+#arbre.entiere { display: flex; }
+.cadre { position: relative; overflow: hidden; flex: none; margin: auto; }
 .toile { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-size: 18px; }
 .toile svg { position: absolute; left: 0; top: 0; }
-.toile path { fill: none; stroke: #6b4a30; stroke-width: 3; }
-.toile path.pris { stroke: #ffd34d; }
+.toile .bois { stroke: #6b3f22; stroke-linecap: round; }
+.toile .rayon { stroke-width: 34; stroke: #4a2b18; }
+.toile .manche { stroke-width: 40; }
+.toile .poing { stroke-width: 66; stroke: #7d4a27; }
+.toile .pommeau { fill: #a96a34; stroke: #2a170c; stroke-width: 8; }
+.toile .jante { fill: none; stroke: #7d4a27; stroke-width: 36; }
+.toile .filet { fill: none; stroke: #d9a44c; stroke-width: 4; }
+.toile .moyeu { fill: #5a341d; stroke: #d9a44c; stroke-width: 10; }
+.toile .lien { stroke: #b08a62; stroke-width: 3; opacity: .55; }
+.toile .lien.pris { stroke: #ffd34d; stroke-width: 5; opacity: 1; }
 .noeud { position: absolute; transform: translate(-50%, -50%); width: 52px; height: 52px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
 .noeud .ic { width: 32px; height: 32px; }
-.noeud.pris { background: #8a6a22; }
-.noeud.achetable { box-shadow: inset 0 0 0 4px #7fe08a; }
-.noeud.choisi { box-shadow: 0 0 0 4px #fff; }
-.noeud.ferme .ic, .noeud.ferme .marque { filter: grayscale(1) brightness(.55); }
-.noeud.ferme { background: #3a2a20; box-shadow: none; }
-.noeud.ferme.choisi { box-shadow: 0 0 0 4px #fff; }
+.noeud.petit { width: 32px; height: 32px; border-width: 2px; box-shadow: none; }
+.noeud.petit .ic { width: 20px; height: 20px; }
+.noeud.pris { background: #b88a22; }
+.noeud.achetable { box-shadow: 0 0 0 4px #7fe08a; }
+.noeud.choisi { box-shadow: 0 0 0 5px #fff; }
+.noeud.ferme { background: #3a2a20; }
+.noeud.ferme .ic, .noeud.ferme .marque { filter: grayscale(1) brightness(.6); }
 .noeud:hover:not(:disabled) { background: #a5702f; }
 .noeud small { position: absolute; top: -.6em; right: -.9em; font-size: .7em; background: #20120c; padding: 0 .3em; white-space: nowrap; }
 .noeud .marque { position: absolute; left: -4px; top: -4px; font-style: normal; font-size: .8em; color: #ffd34d; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
-.noeud .nom { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: 104px; font-size: .72em; line-height: 1; text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000; pointer-events: none; }
-.branche { position: absolute; transform: translate(-50%, -50%); color: #f0b060; font-family: "Pirata One", serif; font-size: 1.8em; white-space: nowrap; }
+.noeud .nom { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); width: 88px; font-size: .66em; line-height: 1; z-index: 1; text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000; pointer-events: none; }
+.branche { position: absolute; transform: translate(-50%, -50%); color: #ffd34d; font-family: "Pirata One", serif; font-size: 3.6em; white-space: nowrap; text-shadow: 3px 3px 0 #000; pointer-events: none; }
 #fiche { display: flex; align-items: center; gap: 1em; width: 100%; background: #3a2214; border: 3px solid #20120c; padding: .3em .8em; text-align: left; }
 #fiche .ic { width: 2.4em; height: 2.4em; flex: none; }
 #fiche .desc { flex: 1; display: flex; flex-direction: column; }
@@ -61,6 +76,7 @@ footer { display: flex; gap: 1em; }
 .relique { width: 24cqw; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 1em; }
 h1, h2, h3 { font-family: "Pirata One", "Jersey 10", serif; }
 .relique { border-radius: 3px; }
+.carte.vide { opacity: .45; }
 #troupe .carte { min-width: 4.2em; padding: .2em; }
 #troupe .carte .ic { width: 2em; height: 2em; }
 #niveaux { display: flex; align-items: center; justify-content: center; gap: .8em; width: 100%; }

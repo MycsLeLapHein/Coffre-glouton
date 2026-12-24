@@ -185,39 +185,96 @@ const RELIQUES = [
   { id: 'gros', nom: 'Loupe d\'avare', texte: 'Pièces +30 %, mais elles disparaissent vite', ic: I(4, 2) },
 ];
 
-// Arbre des talents. Chaque talent dépend de son parent ; la mise en place à l'écran est calculée à partir de ces liens.
-const ARBRE = [{ id: 'barre', type: 'barre', nom: 'La barre du navire', texte: 'Le début de l\'aventure.', ic: I(7, 3) }];
-const noeud = (type, id, parent, branche, conditions) => ARBRE.push({ type, id, parent, branche, ...conditions });
-const talents = (branche, liste) => { for (const [id, parent, conditions] of liste) noeud('forge', id, parent, branche, { palier: RANGS[FORGE.find((f) => f.id === id).rang || 1].palier, ...conditions }); };
+// ---------- L'arbre des talents : la barre du navire ----------
+// Une roue à 8 rayons de 50 talents : 9 cercles à l'intérieur de la roue, puis 6 talents sur la poignée.
+// Les « grands » talents (pirates, animaux, forge) sont répartis parmi de petits talents à un seul achat.
+const ANNEAUX = [1, 2, 3, 4, 5, 6, 7, 8, 8], POIGNEE = 6;
+const RAYONS = [130, 200, 270, 340, 410, 480, 550, 620, 690], JANTE = 752, RAYONS_POIGNEE = [820, 880, 940, 1000, 1060, 1120];
+const PRIX_ANNEAU = [60, 200, 700, 3000, 15000, 90000, 700000, 6000000, 60000000];
+const PRIX_POIGNEE = [5e8, 3e9, 2e10, 1.5e11, 1e12, 8e12];
+const PALIER_ANNEAU = [0, 0, 0, 0, 1, 1, 2, 2, 3];
 
-// Équipage : chaque pirate mène à son entraînement, puis à sa spécialité.
-for (const [k, parent, palier] of [['mousse', 'barre'], ['vigie', 'mousse'], ['chirurgien', 'vigie', 1], ['vaudou', 'chirurgien', 3], ['gabier', 'vigie', 1],
-  ['bosco', 'mousse'], ['cuisinier', 'bosco', 2], ['canonnier', 'bosco', 1], ['artificier', 'canonnier', 2], ['charpentier', 'canonnier', 2], ['second', 'charpentier', 3], ['quartier', 'second', 4]]) {
-  noeud('equipage', k, parent, 'Équipage', { palier });
-  talents('Équipage', [['fo_' + k, k], ['sp_' + k, 'fo_' + k]]);
-}
+// Petits bonus : [nom, texte, valeur, icône]. Ils s'additionnent.
+const BONUS = {
+  degats: ['Fil du sabre', '+2 % de dégâts', 0.02, I(0, 3)],
+  cadence: ['Bras vif', '+0,8 % de vitesse d\'attaque', 0.008, I(5, 5)],
+  vitesse: ['Jambe agile', '+1 % de vitesse des pirates', 0.01, I(4, 3)],
+  portee: ['Allonge', '+0,8 % de portée des pirates', 0.008, D(103)],
+  critique: ['Œil de lynx', '+0,25 % de coups critiques', 0.0025, I(0, 4)],
+  critMult: ['Lame de fond', 'Les critiques font +0,03× de plus', 0.03, I(1, 4)],
+  chasseur: ['Pointe de harpon', '+2 % de dégâts contre les gardiens', 0.02, D(131)],
+  sangfroid: ['Nerfs d\'acier', 'Pirates assommés 1 % moins longtemps', 0.01, D(102)],
+  duree: ['Grain de sable', '+0,15 s d\'expédition', 0.15, I(3, 3)],
+  monstres: ['Coup de cloche', '+0,8 % de monstres', 0.008, I(4, 2)],
+  valeur: ['Pièce polie', '+1,5 % de valeur des pièces', 0.015, I(6, 3)],
+  interets: ['Petite part', '+0,6 % sur tout l\'or rapporté', 0.006, D(127)],
+  gant: ['Doigts crochus', '+0,8 % de rayon de ramassage', 0.008, I(3, 4)],
+  langueP: ['Bout de langue', '+1 % de portée de la Langue', 0.01, D(92)],
+  viePiece: ['Or lourd', 'Les pièces restent 0,15 s de plus', 0.15, I(7, 4)],
+  dore: ['Paillette', 'Monstres en or un peu plus fréquents', 0.0004, D(89)],
+  valeurDore: ['Or fin', 'Les monstres en or valent 2 % de plus', 0.02, D(90)],
+  prime: ['Affiche', '+1,5 % de prime des gardiens', 0.015, D(126)],
+  contrats: ['Sceau', '+1 % sur les primes de quêtes', 0.01, D(128)],
+  appetit: ['Grignotage', '+1 % de montée de l\'Appétit', 0.01, D(115)],
+  appetitMax: ['Panse', 'L\'Appétit monte 0,01× plus haut', 0.01, D(116)],
+  rot: ['Renvoi', 'Le Grand Rot rapporte +0,8 %', 0.008, D(114)],
+  dorure: ['Feuille d\'or', '+0,5 % au multiplicateur du coffre', 0.005, D(91)],
+  butin: ['Poches percées', 'Les monstres lâchent +1 % d\'or', 0.01, D(63)],
+  dressage: ['Friandise', '+2 % de dégâts des animaux', 0.02, I(6, 5)],
+};
 
-noeud('forge', 'lames', 'barre', 'Armement');
-talents('Armement', [['troupe', 'lames', { req: 2 }], ['vieuxloup', 'troupe', { req: 3 }], ['souffle', 'vieuxloup'],
-  ['elan', 'lames', { req: 3 }], ['critique', 'elan', { req: 3, palier: 1 }], ['critmult', 'critique'], ['achever', 'critmult'],
-  ['portee', 'lames'], ['ricochet', 'portee'], ['jambes', 'lames'], ['charge', 'jambes'],
-  ['chasseur', 'lames'], ['sangfroid', 'chasseur'], ['contrefeu', 'sangfroid']]);
+// Les 8 rayons de la roue, dans le sens des aiguilles d'une montre en partant du haut.
+const RAYONS_NOMS = ['Armement', 'Abordage', 'Le coffre', 'Trésor', 'Butin', 'Animaux', 'Officiers', 'Équipage'];
+const pirates = (...liste) => liste.flatMap((k) => [k, 'fo_' + k, 'sp_' + k]);
+const GRANDS = {
+  'Armement': [['lames', 'troupe', 'elan', 'critique', 'critmult', 'portee', 'jambes', 'ricochet', 'achever', 'vieuxloup'], ['degats', 'cadence', 'portee', 'critique', 'critMult']],
+  'Abordage': [['meute', 'chasseur', 'abordage', 'charge', 'sangfroid', 'appats', 'primes', 'contrefeu', 'souffle'], ['chasseur', 'monstres', 'prime', 'degats', 'sangfroid']],
+  'Le coffre': [['estomac', 'gourmand', 'digestion', 'machoire', 'memoire', 'rotlong', 'rotpres', 'dorure', 'lest', 'reserve'], ['appetit', 'appetitMax', 'rot', 'dorure']],
+  'Trésor': [['chanceor', 'contrats', 'rabais', 'interets', 'lingots', 'jackpot'], ['interets', 'dore', 'valeurDore', 'contrats', 'butin']],
+  'Butin': [['gant', 'valeur', 'sablier', 'persistance', 'ventouse', 'langue', 'aimant', 'salive', 'horloge'], ['valeur', 'gant', 'duree', 'langueP', 'viePiece']],
+  'Animaux': [['cale', ...['perroquet', 'croco', 'singe', 'tortue', 'crabe', 'requin'].flatMap((k) => [k, 'd1_' + k, 'd2_' + k])], ['dressage', 'butin', 'valeur', 'duree']],
+  'Officiers': [pirates('charpentier', 'gabier', 'artificier', 'second', 'vaudou', 'quartier'), ['degats', 'vitesse', 'critique', 'cadence']],
+  'Équipage': [pirates('mousse', 'vigie', 'bosco', 'canonnier', 'chirurgien', 'cuisinier'), ['degats', 'cadence', 'vitesse', 'sangfroid']],
+};
 
-noeud('forge', 'gant', 'barre', 'Butin');
-talents('Butin', [['valeur', 'gant', { req: 2 }], ['sablier', 'valeur', { req: 2 }], ['horloge', 'sablier'], ['langue', 'valeur', { req: 3, palier: 1 }],
-  ['interets', 'valeur'], ['rabais', 'valeur'], ['contrats', 'rabais'],
-  ['persistance', 'gant'], ['aimant', 'persistance'],
-  ['meute', 'gant', { req: 2 }], ['abordage', 'meute'], ['appats', 'abordage'], ['primes', 'meute'],
-  ['chanceor', 'gant'], ['lingots', 'chanceor'], ['jackpot', 'lingots']]);
-
-noeud('forge', 'estomac', 'barre', 'Le coffre');
-talents('Le coffre', [['gourmand', 'estomac'], ['memoire', 'gourmand'],
-  ['digestion', 'estomac'], ['rotlong', 'digestion'], ['rotpres', 'digestion'], ['lest', 'rotpres'],
-  ['machoire', 'estomac'], ['dorure', 'machoire'], ['reserve', 'dorure'],
-  ['ventouse', 'estomac'], ['salive', 'ventouse']]);
-
-ARBRE.push({ id: 'cale', type: 'cale', parent: 'barre', branche: 'Animaux', nom: 'La cale aux bêtes', texte: 'Permet d\'embarquer des animaux de bord.', prix: 250, ic: I(6, 5) });
-for (const [k, parent, palier] of [['perroquet', 'cale'], ['tortue', 'perroquet', 1], ['croco', 'cale'], ['requin', 'croco', 3], ['singe', 'cale'], ['crabe', 'singe', 2]]) {
-  noeud('familier', k, parent, 'Animaux', { palier });
-  talents('Animaux', [['d1_' + k, k], ['d2_' + k, 'd1_' + k]]);
-}
+const ARBRE = [{ id: 'barre', type: 'barre', nom: 'La barre du navire', texte: 'Le moyeu de la roue : le début de l\'aventure.', ic: I(7, 3), r: 0, a: 0 }];
+const ROMAIN = (n) => ['X', 'IX', 'V', 'IV', 'I'].reduce((s, r, i) => { const v = [10, 9, 5, 4, 1][i]; while (n >= v) { s += r; n -= v; } return s; }, '');
+RAYONS_NOMS.forEach((branche, sens) => {
+  const [grands, petits] = GRANDS[branche], axe = -Math.PI / 2 + sens * Math.PI / 4;
+  const interieur = ANNEAUX.reduce((s, x) => s + x, 0);
+  // les grands talents sont espacés régulièrement entre le moyeu et la jante
+  const places = new Map(grands.map((id, i) => [Math.floor(i * interieur / grands.length), id]));
+  const vus = {};
+  const petit = (k, rang, prix, force) => {
+    const [nom, texte, valeur, ic] = BONUS[k];
+    vus[k] = (vus[k] || 0) + 1;
+    const id = 'm' + sens + '_' + rang;
+    FORGE.push({ id, nom: (force > 1 ? 'Maîtrise : ' : '') + nom + ' ' + ROMAIN(vus[k]), texte: force > 1 ? texte + ' (triplé)' : texte, base: prix, x: 1, max: 1, ic, effet: k, valeur: valeur * force });
+    return id;
+  };
+  let rang = 0, avant = [{ id: 'barre', a: axe }], libre = 0;
+  ANNEAUX.forEach((combien, k) => {
+    const ici = [];
+    for (let i = 0; i < combien; i++, rang++) {
+      const a = axe + ((i + 0.5) / combien - 0.5) * (Math.PI / 4) * (k ? 0.9 : 0);
+      const parent = avant.reduce((m, p) => (Math.abs(p.a - a) < Math.abs(m.a - a) ? p : m)).id;
+      const grand = places.get(rang);
+      const n = { id: grand || petit(petits[libre++ % petits.length], rang, PRIX_ANNEAU[k], 1), parent, branche, r: RAYONS[k], a, grand: !!grand };
+      n.type = grand === 'cale' ? 'cale' : grand && HEROS[grand] ? 'equipage' : grand && FAMILIERS[grand] ? 'familier' : 'forge';
+      // certains talents demandent aussi un autre talent précis (le pirate avant son entraînement...)
+      if (grand && /^(fo|sp|d1|d2)_/.test(grand)) n.besoin = grand.replace(/^fo_|^d1_/, '').replace(/^sp_/, 'fo_').replace(/^d2_/, 'd1_');
+      if (n.type === 'familier') n.besoin = 'cale';
+      const fiche = n.type === 'forge' && FORGE.find((f) => f.id === n.id);
+      n.palier = Math.max(PALIER_ANNEAU[k], fiche && fiche.rang ? RANGS[fiche.rang].palier : 0);
+      if (n.type === 'cale') Object.assign(n, { nom: 'La cale aux bêtes', texte: 'Permet d\'embarquer des animaux de bord.', prix: 250, ic: I(6, 5) });
+      ARBRE.push(n); ici.push({ id: n.id, a });
+    }
+    avant = ici;
+  });
+  let parent = avant.reduce((m, p) => (Math.abs(p.a - axe) < Math.abs(m.a - axe) ? p : m)).id;
+  for (let i = 0; i < POIGNEE; i++, rang++) {
+    const id = petit(petits[i % petits.length], rang, PRIX_POIGNEE[i], 3);
+    ARBRE.push({ id, type: 'forge', parent, branche, r: RAYONS_POIGNEE[i], a: axe, palier: 3 + i });
+    parent = id;
+  }
+});

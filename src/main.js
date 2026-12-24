@@ -214,7 +214,13 @@ function majHud() {
   $('appTxt').textContent = 'Appétit ×' + (1 + M.appetit).toFixed(2);
   $('langue').disabled = M.recharge > 0;
   $('langue').textContent = M.recharge > 0 ? 'Langue ' + Math.ceil(M.recharge) + ' s' : mobile ? 'Langue' : 'Langue (Espace)';
-  document.querySelectorAll('#troupe small').forEach((s) => { s.textContent = '× ' + M.restants; });
+  choisi = caseSuivante(M, choisi); // case vidée : on passe à la suivante
+  for (const c of $('troupe').children) {
+    const n = M.quota[c.dataset.type] || 0;
+    c.querySelector('small').textContent = '× ' + n;
+    c.classList.toggle('choisi', c.dataset.type === choisi);
+    c.classList.toggle('vide', !n);
+  }
 }
 
 const herosPossedes = () => Object.keys(HEROS).filter((k) => S.heros[k]);
@@ -223,6 +229,7 @@ function barreTroupe() {
   herosPossedes().forEach((k, i) => {
     const b = el('button', 'carte' + (k === choisi ? ' choisi' : ''));
     b.title = HEROS[k].nom;
+    b.dataset.type = k;
     b.append(icone(HEROS[k].tuile), el('span', '', (i < 10 ? (i + 1) % 10 + ' · ' : '') + HEROS[k].nom), el('small'));
     b.onclick = () => { choisi = k; barreTroupe(); };
     z.append(b);
@@ -230,6 +237,7 @@ function barreTroupe() {
 }
 
 function ecran(nom) {
+  if (nom !== 'atelier') document.body.classList.remove('plein');
   for (const e of document.querySelectorAll('.ecran')) e.hidden = e.id !== nom;
   $('hud').hidden = nom !== null;
 }
@@ -254,6 +262,7 @@ function atelier() {
   $('cartes').hidden = onglet !== 'cartes';
   $('niveaux').hidden = onglet === 'cartes';
   $('atelier').classList.toggle('talents', onglet === 'talents');
+  document.body.classList.toggle('plein', onglet === 'talents'); // la grande roue prend toute la fenêtre
   if (onglet === 'quetes') dessinerQuetes();
   if (onglet === 'cartes') dessinerCartes();
   if (onglet === 'talents') dessinerArbre(); // une fois visible, pour garder le défilement
@@ -337,105 +346,122 @@ function dessinerCartes() {
 }
 
 // ---------- Arbre des talents ----------
-// Mise en place : une branche par bloc, à gauche ou à droite de la barre ; les feuilles se suivent de haut en bas.
-const PAS = { x: 108, y: 84 }, COTES = [['Équipage', -1], ['Butin', -1], ['Armement', 1], ['Le coffre', 1], ['Animaux', 1]];
-const plan = (() => {
-  const pos = { barre: { col: 0, lig: 0 } }, titres = [];
-  for (const cote of [-1, 1]) {
-    let lig = 0;
-    for (const [nom, c] of COTES) {
-      if (c !== cote) continue;
-      titres.push({ nom, col: cote, lig });
-      lig += 0.7;
-      const placer = (n, prof) => {
-        const enfants = ARBRE.filter((e) => e.parent === n.id);
-        const lignes = enfants.map((e) => placer(e, prof + 1));
-        const l = lignes.length ? (lignes[0] + lignes[lignes.length - 1]) / 2 : lig++;
-        pos[n.id] = { col: cote * prof, lig: l };
-        return l;
-      };
-      ARBRE.filter((n) => n.parent === 'barre' && n.branche === nom).forEach((n) => placer(n, 1));
-      lig += 0.2;
-    }
-    const ids = Object.keys(pos).filter((id) => Math.sign(pos[id].col) === cote), decale = (lig - 1) / 2;
-    ids.forEach((id) => { pos[id].lig -= decale; });
-    titres.filter((t) => t.col === cote).forEach((t) => { t.lig -= decale; });
-  }
-  const toutes = [...Object.values(pos), ...titres], cols = toutes.map((p) => p.col), ligs = toutes.map((p) => p.lig);
-  const x0 = Math.min(...cols) - 0.6, y0 = Math.min(...ligs) - 0.6;
-  return {
-    pos, titres, l: (Math.max(...cols) + 0.6 - x0) * PAS.x, h: (Math.max(...ligs) + 0.8 - y0) * PAS.y,
-    x: (col) => (col - x0) * PAS.x, y: (lig) => (lig - y0) * PAS.y,
-  };
-})();
-let loupe = 0.8, centreVoulu = 'barre';
+// La roue : chaque talent a un rayon et un angle (voir data.js) ; le moyeu est au centre de la toile.
+const ROUE = 1270, TAILLE = ROUE * 2;
+const lieu = (r, a) => ({ x: ROUE + Math.cos(a) * r, y: ROUE + Math.sin(a) * r });
+let loupe = null, pointVoulu = null; // loupe vide : on montre la roue entière
 const iconeDe = (n, t) => (n.type === 'forge' || n.type === 'barre' || n.type === 'cale' ? t.fiche.ic : t.fiche.tuile);
 const MARQUES = { fo: '⚔', sp: '★', d1: '⚔', d2: '★' };
 const achetable = (t) => t.ouvert && t.prix !== null && S.or >= t.prix;
+const vueEntiere = () => { const z = $('arbre'); return Math.min(z.clientWidth, z.clientHeight) / TAILLE; };
 
-function barreArbre() {
-  const z = $('barreArbre'); z.textContent = '';
-  let acquis = 0; const prets = {};
-  for (const n of ARBRE) { const t = talent(S, n); if (t.niv) acquis++; if (n.branche && achetable(t)) prets[n.branche] = (prets[n.branche] || 0) + 1; }
-  z.append(el('b', 'compte', acquis + ' / ' + ARBRE.length));
-  for (const [nom] of COTES) {
-    const b = el('button', '', nom + (prets[nom] ? ' (' + prets[nom] + ')' : ''));
-    b.dataset.branche = nom;
-    b.onclick = () => { centreVoulu = ARBRE.find((n) => n.parent === 'barre' && n.branche === nom).id; selection = centreVoulu; dessinerArbre(); };
-    z.append(b);
-  }
-  for (const [texte, k, id] of [['−', 0.8, 'dezoom'], ['+', 1.25, 'zoom']]) {
-    const b = el('button', 'loupe', texte); b.id = id; b.title = k < 1 ? 'Dézoomer' : 'Zoomer';
-    b.onclick = () => {
-      const z2 = $('arbre'), cx = (z2.scrollLeft + z2.clientWidth / 2) / loupe, cy = (z2.scrollTop + z2.clientHeight / 2) / loupe;
-      loupe = Math.max(0.4096, Math.min(1.5625, loupe * k)); dessinerArbre();
-      z2.scrollLeft = cx * loupe - z2.clientWidth / 2; z2.scrollTop = cy * loupe - z2.clientHeight / 2;
-    };
-    z.append(b);
+// Achète tout ce qui est à portée de bourse, du moins cher au plus cher.
+function toutAcheter() {
+  for (let k = 0; k < 2000; k++) {
+    let mieux = null, prix = Infinity;
+    for (const n of ARBRE) { const t = talent(S, n); if (achetable(t) && t.prix < prix) { mieux = n; prix = t.prix; } }
+    if (!mieux) break;
+    acheter(S, mieux);
   }
 }
 
-function dessinerArbre() {
-  const z = $('arbre'), garde = z.firstChild && !centreVoulu && [z.scrollLeft, z.scrollTop]; z.textContent = '';
-  const cadre = el('div', 'cadre'), toile = el('div', 'toile');
-  cadre.style.width = plan.l * loupe + 'px'; cadre.style.height = plan.h * loupe + 'px';
-  toile.style.width = plan.l + 'px'; toile.style.height = plan.h + 'px'; toile.style.transform = 'scale(' + loupe + ')';
-  cadre.append(toile); z.append(cadre);
-  const NS = 'http://www.w3.org/2000/svg', traits = document.createElementNS(NS, 'svg');
-  traits.setAttribute('viewBox', '0 0 ' + plan.l + ' ' + plan.h); traits.setAttribute('width', plan.l); traits.setAttribute('height', plan.h);
-  toile.append(traits);
-  const placer = (e, p) => { e.style.left = plan.x(p.col) + 'px'; e.style.top = plan.y(p.lig) + 'px'; };
-  for (const titre of plan.titres) { const e = el('span', 'branche', titre.nom); placer(e, { col: titre.col * 1.3, lig: titre.lig }); toile.append(e); }
+// Change le grossissement en gardant le même point au milieu.
+function grossir(valeur, centre) {
+  const z = $('arbre'), avant = loupe || vueEntiere();
+  pointVoulu = centre || { x: (z.scrollLeft + z.clientWidth / 2) / avant, y: (z.scrollTop + z.clientHeight / 2) / avant };
+  loupe = Math.max(vueEntiere(), Math.min(1.5, valeur));
+  dessinerArbre();
+}
+
+function barreArbre() {
+  const z = $('barreArbre'); z.textContent = '';
+  let pris = 0, possible = 0; const prets = {};
   for (const n of ARBRE) {
-    const t = talent(S, n), p = plan.pos[n.id];
+    if (!n.branche) continue;
+    const t = talent(S, n); if (t.niv) pris++;
+    if (achetable(t)) { possible++; prets[n.branche] = (prets[n.branche] || 0) + 1; }
+  }
+  z.append(el('b', 'compte', pris + ' / ' + (ARBRE.length - 1)));
+  const bouton = (texte, id, action, titre) => { const b = el('button', '', texte); b.id = id; if (titre) b.title = titre; b.onclick = action; z.append(b); return b; };
+  RAYONS_NOMS.forEach((nom, i) => {
+    const b = bouton(nom + (prets[nom] ? ' (' + prets[nom] + ')' : ''), 'rayon' + i, () => grossir(0.85, lieu(300, -Math.PI / 2 + i * Math.PI / 4)));
+    b.dataset.branche = nom;
+  });
+  bouton('Roue entière', 'entiere', () => { loupe = null; dessinerArbre(); });
+  bouton('−', 'dezoom', () => grossir((loupe || vueEntiere()) * 0.8), 'Dézoomer');
+  bouton('+', 'zoom', () => grossir(Math.max(0.5, (loupe || vueEntiere()) * 1.25)), 'Zoomer');
+  bouton('Tout acheter', 'tout', () => { toutAcheter(); Son.jouer('evolution'); atelier(); }, 'Achète tout ce que tu peux, du moins cher au plus cher').disabled = !possible;
+}
+
+// Le bois de la barre : moyeu, huit rayons, jante et poignées.
+function dessinerRoue(svg) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const poser = (balise, cls, attributs) => { const e = document.createElementNS(NS, balise); e.setAttribute('class', cls); for (const [k, v] of Object.entries(attributs)) e.setAttribute(k, v); svg.append(e); return e; };
+  for (let i = 0; i < 8; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 4, ligne = (cls, r1, r2) => { const p = lieu(r1, a), q = lieu(r2, a); poser('line', cls, { x1: p.x, y1: p.y, x2: q.x, y2: q.y }); };
+    ligne('bois rayon', 60, JANTE);
+    ligne('bois manche', JANTE, 1150);
+    ligne('bois poing', 870, 1140);
+    const bout = lieu(1165, a); poser('circle', 'pommeau', { cx: bout.x, cy: bout.y, r: 34 });
+  }
+  for (const [cls, r] of [['jante', JANTE], ['filet', JANTE - 17], ['filet', JANTE + 17], ['moyeu', 74], ['filet', 52]]) poser('circle', cls, { cx: ROUE, cy: ROUE, r });
+}
+
+function dessinerArbre() {
+  const z = $('arbre'), garde = z.firstChild && !pointVoulu && [z.scrollLeft, z.scrollTop]; z.textContent = '';
+  if (!z.clientWidth) return;
+  const k = loupe || vueEntiere();
+  z.classList.toggle('entiere', !loupe);
+  const cadre = el('div', 'cadre'), toile = el('div', 'toile');
+  cadre.style.width = cadre.style.height = TAILLE * k + 'px';
+  toile.style.width = toile.style.height = TAILLE + 'px'; toile.style.transform = 'scale(' + k + ')';
+  cadre.append(toile); z.append(cadre);
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', TAILLE); svg.setAttribute('height', TAILLE);
+  toile.append(svg);
+  dessinerRoue(svg);
+  RAYONS_NOMS.forEach((nom, i) => {
+    // le nom du rayon, entre deux poignées
+    const e = el('span', 'branche', nom), p = lieu(940, -Math.PI / 2 + i * Math.PI / 4 + Math.PI / 10);
+    e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; toile.append(e);
+  });
+  const cases = new Map(ARBRE.map((n) => [n.id, n]));
+  for (const n of ARBRE) {
+    const t = talent(S, n), p = lieu(n.r, n.a);
     if (n.parent) {
-      const a = plan.pos[n.parent], l = document.createElementNS(NS, 'path'), x1 = plan.x(a.col), x2 = plan.x(p.col), mi = (x1 + x2) / 2;
-      l.setAttribute('d', `M${x1} ${plan.y(a.lig)}C${mi} ${plan.y(a.lig)} ${mi} ${plan.y(p.lig)} ${x2} ${plan.y(p.lig)}`);
-      if (t.niv) l.classList.add('pris');
-      traits.append(l);
+      const parent = cases.get(n.parent), q = lieu(parent.r, parent.a), l = document.createElementNS(NS, 'line');
+      l.setAttribute('class', t.niv ? 'lien pris' : 'lien');
+      for (const [c, v] of [['x1', q.x], ['y1', q.y], ['x2', p.x], ['y2', p.y]]) l.setAttribute(c, v);
+      svg.append(l);
     }
-    const b = el('button', 'noeud');
+    const grand = n.grand || !n.parent;
+    const b = el('button', grand ? 'noeud' : 'noeud petit');
     b.dataset.id = n.id;
     b.title = t.fiche.nom;
-    placer(b, p);
+    b.style.left = p.x + 'px'; b.style.top = p.y + 'px';
     if (!t.ouvert) b.classList.add('ferme');
     if (t.niv) b.classList.add('pris');
     if (achetable(t)) b.classList.add('achetable');
     if (n.id === selection) b.classList.add('choisi');
-    b.append(icone(iconeDe(n, t)));
-    const marque = MARQUES[n.id.slice(0, 2)];
-    if (n.id[2] === '_' && marque) b.append(el('i', 'marque', marque));
-    if (n.type === 'forge') b.append(el('small', '', t.max === Infinity ? 'niv. ' + t.niv : t.niv + '/' + t.max));
-    if (n.type === 'familier' && S.familier === n.id) b.append(el('small', '', 'à bord'));
-    b.append(el('span', 'nom', n.id.startsWith('fo_') ? 'Entraînement' : t.fiche.nom));
-    b.onclick = () => { selection = n.id; dessinerArbre(); };
+    b.append(icone(iconeDe(n, t), grand ? 40 : 20));
+    if (grand) {
+      const marque = n.id[2] === '_' && MARQUES[n.id.slice(0, 2)];
+      if (marque) b.append(el('i', 'marque', marque));
+      if (n.type === 'forge') b.append(el('small', '', t.max === Infinity ? 'niv. ' + t.niv : t.niv + '/' + t.max));
+      if (n.type === 'familier' && S.familier === n.id) b.append(el('small', '', 'à bord'));
+      b.append(el('span', 'nom', n.id.startsWith('fo_') ? 'Entraînement' : t.fiche.nom));
+    }
+    b.onclick = () => {
+      selection = n.id;
+      if (!loupe) grossir(0.85, p); else dessinerArbre(); // depuis la vue d'ensemble, on plonge sur le talent
+    };
     toile.append(b);
   }
   if (garde) [z.scrollLeft, z.scrollTop] = garde;
-  else if (z.clientWidth) {
-    const p = plan.pos[centreVoulu || selection];
-    z.scrollLeft = plan.x(p.col) * loupe - z.clientWidth / 2; z.scrollTop = plan.y(p.lig) * loupe - z.clientHeight / 2;
-    centreVoulu = null;
+  else {
+    const p = pointVoulu || { x: ROUE, y: ROUE };
+    z.scrollLeft = p.x * k - z.clientWidth / 2; z.scrollTop = p.y * k - z.clientHeight / 2;
+    pointVoulu = null;
   }
   barreArbre();
   fiche();
@@ -492,7 +518,7 @@ function partir(relique, gardien) {
   dimensionner();
   if (mobile) M.st.gant *= 1.5; // le doigt est moins précis que la souris
   doigts.clear(); geste = null; $('pauseBtn').textContent = 'II';
-  if (!S.heros[choisi]) choisi = 'mousse';
+  choisi = M.ordre[0]; // on commence toujours par la première case
   fond = peindreFond(M.region); centrer(); touches.clear(); souris = null; ecran(null); barreTroupe(); pause = false;
   Son.musique(gardien ? 'gardien' : M.region.musique);
 }

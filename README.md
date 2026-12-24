@@ -2,11 +2,11 @@
 
 Jeu incrémental de butin pirate en pixel art. Double-clique sur `index.html` pour jouer (navigateur récent).
 
-- Clic : débarquer un pirate. Survol : ramasser les pièces. Le coffre est au centre de l'île.
+- Clic : débarquer un pirate (on vide la première case de l'équipage, puis la suivante). Survol : ramasser les pièces. Le coffre est au centre de l'île.
 - ZQSD / WASD, flèches, souris au bord ou clic sur la mini-carte : se déplacer.
 - Espace : la Langue du coffre (aspire large). 1 à 9 et 0 : changer de pirate. Échap : pause.
 - À la fin du chrono, le coffre fait son Grand Rot : rattrape les pièces (celles qui restent valent 40 %).
-- Au port : un arbre de 100 talents (équipage, butin, armement, le coffre, animaux ; un seul animal à bord à la fois), l'aperçu des cartes, des niveaux sans fin (les 4 îles reviennent en boucle, chacune avec son gardien), et des quêtes (journal du capitaine et contrats).
+- Au port : la barre du navire, un arbre de 400 talents sur 8 rayons (un seul animal à bord à la fois), l'aperçu des cartes, des niveaux sans fin (les 4 îles reviennent en boucle, chacune avec son gardien), et des quêtes (journal du capitaine et contrats).
 
 Réglages d'équilibrage : `src/data.js`. Crédits et licences : `CREDITS.md`.
 

@@ -27,14 +27,15 @@ function migrer(s) {
 }
 
 // Un talent : possédé ? accessible ? à quel prix ?
+const FICHES = new Map(FORGE.map((f) => [f.id, f])), CASES = new Map(ARBRE.map((n) => [n.id, n]));
+const ficheDe = (n) => (n.type === 'forge' ? FICHES.get(n.id) : n.type === 'equipage' ? HEROS[n.id] : n.type === 'familier' ? FAMILIERS[n.id] : n);
+const acquis = (s, n) => (n.type === 'barre' ? 1 : n.type === 'forge' ? niveau(s, n.id) : n.type === 'cale' ? +s.cale : n.type === 'equipage' ? +!!s.heros[n.id] : +!!s.familiers[n.id]);
 function talent(s, n) {
-  const f = n.type === 'forge' && FORGE.find((x) => x.id === n.id);
-  const fiche = f || (n.type === 'equipage' ? HEROS[n.id] : n.type === 'familier' ? FAMILIERS[n.id] : n);
-  const niv = n.type === 'barre' ? 1 : f ? niveau(s, n.id) : n.type === 'cale' ? +s.cale : n.type === 'equipage' ? +!!s.heros[n.id] : +!!s.familiers[n.id];
-  const max = f ? f.max : 1;
-  const parent = n.parent && ARBRE.find((x) => x.id === n.parent);
+  const f = n.type === 'forge' && FICHES.get(n.id);
+  const fiche = ficheDe(n), niv = acquis(s, n), max = f ? f.max : 1;
   let manque = null; // ce qu'il reste à faire avant de pouvoir le débloquer
-  if (parent && talent(s, parent).niv < (n.req || 1)) manque = talent(s, parent).fiche.nom + (n.req ? ' niveau ' + n.req : '');
+  const bloque = [n.parent, n.besoin].map((id) => id && CASES.get(id)).find((p) => p && !acquis(s, p));
+  if (bloque) manque = ficheDe(bloque).nom;
   else if (n.palier && s.debloque < n.palier) manque = 'vaincre le gardien du niveau ' + n.palier;
   const ouvert = niv > 0 || !manque;
   const prix = niv >= max ? null : f ? prixForge(s, f) : fiche.prix;
@@ -58,47 +59,51 @@ const prixForge = (s, f) => Math.round(f.base * Math.pow(f.x, niveau(s, f.id)) *
 function stats(s, relique) {
   const n = (id) => niveau(s, id), a = (id) => relique === id;
   const pet = s.familier, avec = (nom, id) => (pet === nom ? n(id) : 0); // le dressage n'agit que si l'animal est à bord
+  const petits = {}; // somme des petits talents, par effet
+  for (const id in s.forge) { const f = FICHES.get(id); if (f && f.effet && s.forge[id]) petits[f.effet] = (petits[f.effet] || 0) + f.valeur; }
+  const b = (k) => petits[k] || 0;
   return {
+    dressage: 1 + b('dressage'), contrats: 1 + b('contrats'),
     n, // niveaux des talents, pour les effets propres à un pirate ou un animal
-    degats: Math.pow(1.25, n('lames')) * (a('rage') ? 1.5 : 1) * (a('temps') ? 0.85 : 1),
-    cadence: 1 + 0.08 * n('elan'),
+    degats: Math.pow(1.25, n('lames')) * (1 + b('degats')) * (a('rage') ? 1.5 : 1) * (a('temps') ? 0.85 : 1),
+    cadence: 1 + 0.08 * n('elan') + b('cadence'),
     troupe: 3 + n('troupe') + n('vieuxloup'),
-    duree: 30 + 3 * n('sablier') + (a('temps') ? 10 : 0) + (pet === 'tortue' ? 5 + 2 * n('d1_tortue') : 0),
-    monstres: (1 + 0.10 * n('meute')) * (a('horde') ? 2 : 1),
+    duree: 30 + 3 * n('sablier') + b('duree') + (a('temps') ? 10 : 0) + (pet === 'tortue' ? 5 + 2 * n('d1_tortue') : 0),
+    monstres: (1 + 0.10 * n('meute') + b('monstres')) * (a('horde') ? 2 : 1),
     pvMonstres: a('horde') ? 0.7 : 1,
-    valeur: (1 + 0.15 * n('valeur')) * (a('gros') ? 1.3 : 1),
-    gant: 34 * (1 + 0.12 * n('gant')) * (a('aimant') ? 1.6 : 1),
+    valeur: (1 + 0.15 * n('valeur') + b('valeur')) * (a('gros') ? 1.3 : 1),
+    gant: 34 * (1 + 0.12 * n('gant') + b('gant')) * (a('aimant') ? 1.6 : 1),
     langue: 12 - n('langue'),
-    porteeLangue: 210 * (1 + 0.15 * n('ventouse')),
+    porteeLangue: 210 * (1 + 0.15 * n('ventouse') + b('langueP')),
     salive: 1 + 0.08 * n('salive'),
-    critique: 0.05 * n('critique'),
-    critMult: 3 + 0.4 * n('critmult'),
-    portee: 1 + 0.08 * n('portee'),
-    vitesse: (a('vif') ? 1.35 : 1) * (1 + 0.08 * n('jambes')),
+    critique: 0.05 * n('critique') + b('critique'),
+    critMult: 3 + 0.4 * n('critmult') + b('critMult'),
+    portee: 1 + 0.08 * n('portee') + b('portee'),
+    vitesse: (a('vif') ? 1.35 : 1) * (1 + 0.08 * n('jambes') + b('vitesse')),
     charge: 0.25 * n('charge'),
-    chasseur: 1 + 0.2 * n('chasseur'),
+    chasseur: 1 + 0.2 * n('chasseur') + b('chasseur'),
     achever: 0.03 * n('achever'),
     ricochet: 0.08 * n('ricochet'),
-    etourdi: 1.6 * (1 - 0.2 * n('sangfroid')),
+    etourdi: 1.6 * Math.max(0, 1 - 0.2 * n('sangfroid') - b('sangfroid')),
     onde: 1 + 0.12 * n('contrefeu'),
-    viePiece: (a('gros') ? 6 : 12) + 2 * n('persistance'),
+    viePiece: (a('gros') ? 6 : 12) + 2 * n('persistance') + b('viePiece'),
     aimant: n('aimant'),
-    appetit: (a('faim') ? 2 : 1) * (1 + 0.2 * n('gourmand')),
-    appetitMax: 1 + 0.2 * n('estomac'),
+    appetit: (a('faim') ? 2 : 1) * (1 + 0.2 * n('gourmand') + b('appetit')),
+    appetitMax: 1 + 0.2 * n('estomac') + b('appetitMax'),
     chaine: 1.2 + 0.4 * n('memoire'),
-    rot: (a('rot') ? 1.35 : 1) * (1 + 0.08 * n('digestion')),
+    rot: (a('rot') ? 1.35 : 1) * (1 + 0.08 * n('digestion') + b('rot')),
     dureeRot: 7 + n('rotlong'),
     zoneRot: 1 - 0.08 * n('rotpres'),
     evolution: 1 - 0.08 * n('machoire'),
-    dorure: 1 + 0.06 * n('dorure'),
+    dorure: 1 + 0.06 * n('dorure') + b('dorure'),
     familier: pet,
-    butin: pet === 'singe' ? 0.2 + 0.08 * n('d1_singe') : 0,
+    butin: (pet === 'singe' ? 0.2 + 0.08 * n('d1_singe') : 0) + b('butin'),
     reste: Math.min(1, (pet === 'crabe' ? 0.75 + 0.05 * n('d1_crabe') : 0.4) + 0.05 * n('lest')),
-    dore: (a('dore') ? 0.06 : 0.012) + 0.004 * n('chanceor') + 0.005 * avec('singe', 'd2_singe'),
-    valeurDore: 12 * (1 + 0.25 * n('lingots')),
+    dore: (a('dore') ? 0.06 : 0.012) + 0.004 * n('chanceor') + 0.005 * avec('singe', 'd2_singe') + b('dore'),
+    valeurDore: 12 * (1 + 0.25 * n('lingots') + b('valeurDore')),
     jackpot: 0.03 * n('jackpot'),
-    prime: 1 + 0.2 * n('primes'),
-    interets: 1 + 0.04 * n('interets'),
+    prime: 1 + 0.2 * n('primes') + b('prime'),
+    interets: 1 + 0.04 * n('interets') + b('interets'),
   };
 }
 
@@ -114,7 +119,11 @@ function nouvelleExpedition(s, relique, combatGardien, alea = Math.random) {
     stats: { tues: 0, dores: 0, langue: 0 },
     zoneRot: { rx: 330, ry: 200 }, // où retombent les pièces du Grand Rot (l'affichage l'ajuste à l'écran)
     horloge: 0, souffle: 0,
+    // chaque case de l'équipage a sa propre réserve : au moins un pirate chacune, le reste réparti à tour de rôle
+    ordre: Object.keys(HEROS).filter((k) => s.heros[k]), quota: {},
   };
+  m.restants = Math.max(st.troupe, m.ordre.length);
+  for (let i = 0; i < m.restants; i++) { const k = m.ordre[i % m.ordre.length]; m.quota[k] = (m.quota[k] || 0) + 1; }
   m.contenu = 40 * st.n('reserve') * region.or;
   if (combatGardien) {
     const g = region.gardien;
@@ -144,13 +153,20 @@ function apparition(m, role, pos) {
 }
 
 function larguer(m, type, x, y) {
-  if (m.phase !== 'combat' || m.restants <= 0 || !m.s.heros[type]) return false;
+  if (m.phase !== 'combat' || !m.quota[type]) return false;
   const p = { x, y };
   surIle(p);
-  m.restants--;
+  m.restants--; m.quota[type]--;
   m.heros.push({ type, x: p.x, y: p.y, recharge: 0.2, stun: 0, frappe: 0 });
   m.evenements.push('largage');
   return true;
+}
+
+// La case d'où part le prochain pirate : celle choisie, sinon la suivante qui n'est pas vide.
+function caseSuivante(m, choisi) {
+  const d = Math.max(0, m.ordre.indexOf(choisi));
+  for (let i = 0; i < m.ordre.length; i++) { const k = m.ordre[(d + i) % m.ordre.length]; if (m.quota[k]) return k; }
+  return choisi;
 }
 
 function lacherPieces(m, x, y, valeur) {
@@ -290,7 +306,7 @@ function majFamilier(m, dt) {
     if (!cible) allerVers(p, pres, 220, dt);
     else if (allerVers(p, cible, 260, dt) < 30 && p.recharge <= 0) {
       p.recharge = 1.2 - 0.15 * n('d2_croco');
-      mordre(m, cible, 30 + 14 * n('d2_croco'), 9 * m.st.degats * (1 + 0.35 * n('d1_croco')), '#7fe06a');
+      mordre(m, cible, 30 + 14 * n('d2_croco'), 9 * m.st.degats * m.st.dressage * (1 + 0.35 * n('d1_croco')), '#7fe06a');
     }
   } else if (p.type === 'requin' && m.phase === 'combat') {
     allerVers(p, pres, 240, dt);
@@ -299,7 +315,7 @@ function majFamilier(m, dt) {
       const voisins = (e) => m.monstres.filter((o) => Math.hypot(o.x - e.x, o.y - e.y) < 110).length;
       const cible = m.monstres.reduce((a, b) => (voisins(b) > voisins(a) ? b : a));
       p.x = cible.x; p.y = cible.y; p.saute = 0.7;
-      mordre(m, cible, 110, 25 * m.st.degats * (1 + 0.35 * n('d1_requin')), '#7fd8ff');
+      mordre(m, cible, 110, 25 * m.st.degats * m.st.dressage * (1 + 0.35 * n('d1_requin')), '#7fd8ff');
     }
   } else {
     allerVers(p, pres, p.type === 'tortue' ? 150 : 260, dt);
@@ -411,7 +427,7 @@ function majQuetes(s, m) {
   }
 }
 const texteContrat = (c, format) => CONTRATS[c.type].texte(format(c.but));
-const primeQuete = (s, c) => Math.round(c.prime * (1 + 0.15 * niveau(s, 'contrats')));
+const primeQuete = (s, c) => Math.round(c.prime * (1 + 0.15 * niveau(s, 'contrats') + Object.keys(s.forge).reduce((t, id) => t + (FICHES.get(id)?.effet === 'contrats' ? FICHES.get(id).valeur : 0), 0)));
 // i = -1 pour l'histoire, sinon le numéro du contrat.
 function reclamer(s, i) {
   const q = quetes(s), c = i < 0 ? histoire(s) : q.contrats[i];
@@ -430,7 +446,7 @@ function avancer(m, dt) {
   m.chaine -= dt;
   if (m.phase === 'combat' && m.st.n('souffle')) {
     m.souffle += dt;
-    if (m.souffle >= 16 - 3 * m.st.n('souffle')) { m.souffle = 0; m.restants++; }
+    if (m.souffle >= 16 - 3 * m.st.n('souffle')) { m.souffle = 0; m.restants++; m.quota[m.ordre[0]]++; }
   }
   if (m.chaine <= 0) m.appetit = Math.max(0, m.appetit - dt * 0.5);
 
@@ -489,4 +505,4 @@ function avancer(m, dt) {
   if (m.temps <= 0) { if (m.phase === 'combat') commencerRot(m); else terminer(m); }
 }
 
-if (typeof module !== 'undefined') module.exports = { primeQuete, quetes, reclamer, histoire, aReclamer, talent, acheter, sauvegardeNeuve, nouvelleExpedition, avancer, larguer, langue, prixForge, niveau };
+if (typeof module !== 'undefined') module.exports = { caseSuivante, primeQuete, quetes, reclamer, histoire, aReclamer, talent, acheter, sauvegardeNeuve, nouvelleExpedition, avancer, larguer, langue, prixForge, niveau };
