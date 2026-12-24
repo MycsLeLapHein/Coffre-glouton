@@ -53,29 +53,52 @@ function acheter(s, n) {
 }
 
 const niveau = (s, id) => s.forge[id] || 0;
-const prixForge = (s, f) => Math.round(f.base * Math.pow(f.x, niveau(s, f.id)));
+const prixForge = (s, f) => Math.round(f.base * Math.pow(f.x, niveau(s, f.id)) * (1 - 0.04 * niveau(s, 'rabais')));
 
 function stats(s, relique) {
   const n = (id) => niveau(s, id), a = (id) => relique === id;
+  const pet = s.familier, avec = (nom, id) => (pet === nom ? n(id) : 0); // le dressage n'agit que si l'animal est à bord
   return {
+    n, // niveaux des talents, pour les effets propres à un pirate ou un animal
     degats: Math.pow(1.25, n('lames')) * (a('rage') ? 1.5 : 1) * (a('temps') ? 0.85 : 1),
     cadence: 1 + 0.08 * n('elan'),
-    troupe: 3 + n('troupe'),
-    duree: 30 + 3 * n('sablier') + (a('temps') ? 10 : 0) + (s.familier === 'tortue' ? 5 : 0),
+    troupe: 3 + n('troupe') + n('vieuxloup'),
+    duree: 30 + 3 * n('sablier') + (a('temps') ? 10 : 0) + (pet === 'tortue' ? 5 + 2 * n('d1_tortue') : 0),
     monstres: (1 + 0.10 * n('meute')) * (a('horde') ? 2 : 1),
     pvMonstres: a('horde') ? 0.7 : 1,
     valeur: (1 + 0.15 * n('valeur')) * (a('gros') ? 1.3 : 1),
     gant: 34 * (1 + 0.12 * n('gant')) * (a('aimant') ? 1.6 : 1),
     langue: 12 - n('langue'),
+    porteeLangue: 210 * (1 + 0.15 * n('ventouse')),
+    salive: 1 + 0.08 * n('salive'),
     critique: 0.05 * n('critique'),
-    vitesse: a('vif') ? 1.35 : 1,
-    viePiece: a('gros') ? 6 : 12,
-    appetit: a('faim') ? 2 : 1,
-    rot: a('rot') ? 1.35 : 1,
-    familier: s.familier,
-    butin: s.familier === 'singe' ? 0.2 : 0,
-    reste: s.familier === 'crabe' ? 0.75 : 0.4,
-    dore: a('dore') ? 0.06 : 0.012,
+    critMult: 3 + 0.4 * n('critmult'),
+    portee: 1 + 0.08 * n('portee'),
+    vitesse: (a('vif') ? 1.35 : 1) * (1 + 0.08 * n('jambes')),
+    charge: 0.25 * n('charge'),
+    chasseur: 1 + 0.2 * n('chasseur'),
+    achever: 0.03 * n('achever'),
+    ricochet: 0.08 * n('ricochet'),
+    etourdi: 1.6 * (1 - 0.2 * n('sangfroid')),
+    onde: 1 + 0.12 * n('contrefeu'),
+    viePiece: (a('gros') ? 6 : 12) + 2 * n('persistance'),
+    aimant: n('aimant'),
+    appetit: (a('faim') ? 2 : 1) * (1 + 0.2 * n('gourmand')),
+    appetitMax: 1 + 0.2 * n('estomac'),
+    chaine: 1.2 + 0.4 * n('memoire'),
+    rot: (a('rot') ? 1.35 : 1) * (1 + 0.08 * n('digestion')),
+    dureeRot: 7 + n('rotlong'),
+    zoneRot: 1 - 0.08 * n('rotpres'),
+    evolution: 1 - 0.08 * n('machoire'),
+    dorure: 1 + 0.06 * n('dorure'),
+    familier: pet,
+    butin: pet === 'singe' ? 0.2 + 0.08 * n('d1_singe') : 0,
+    reste: Math.min(1, (pet === 'crabe' ? 0.75 + 0.05 * n('d1_crabe') : 0.4) + 0.05 * n('lest')),
+    dore: (a('dore') ? 0.06 : 0.012) + 0.004 * n('chanceor') + 0.005 * avec('singe', 'd2_singe'),
+    valeurDore: 12 * (1 + 0.25 * n('lingots')),
+    jackpot: 0.03 * n('jackpot'),
+    prime: 1 + 0.2 * n('primes'),
+    interets: 1 + 0.04 * n('interets'),
   };
 }
 
@@ -90,13 +113,15 @@ function nouvelleExpedition(s, relique, combatGardien, alea = Math.random) {
     restants: st.troupe, gant: { x: -999, y: -999 }, evenements: [], gain: 0, victoire: false,
     stats: { tues: 0, dores: 0, langue: 0 },
     zoneRot: { rx: 330, ry: 200 }, // où retombent les pièces du Grand Rot (l'affichage l'ajuste à l'écran)
+    horloge: 0, souffle: 0,
   };
+  m.contenu = 40 * st.n('reserve') * region.or;
   if (combatGardien) {
     const g = region.gardien;
-    m.boss = { x: COFFRE.x, y: COFFRE.y - 200, pv: g.pv, max: g.pv, or: g.prime, vitesse: g.vitesse, rythme: g.onde, renforts: g.renforts, taille: 5, tuile: g.tuile, boss: true, lent: 0, touche: 0, faim: 3, onde: 6 };
+    m.boss = { x: COFFRE.x, y: COFFRE.y - 200, pv: g.pv, max: g.pv, or: g.prime * st.prime, vitesse: g.vitesse, rythme: g.onde, renforts: g.renforts, taille: 5, tuile: g.tuile, boss: true, lent: 0, touche: 0, faim: 3, onde: 6 };
     m.monstres.push(m.boss);
   } else {
-    for (let i = 0; i < 30; i++) apparition(m);
+    for (let i = 0; i < 30 + 8 * st.n('abordage'); i++) apparition(m);
   }
   return m;
 }
@@ -112,7 +137,7 @@ function apparition(m, role, pos) {
   const ang = a() * 6.28, ray = 0.2 + 0.78 * Math.sqrt(a());
   m.monstres.push({
     x: pos ? pos.x : COFFRE.x + Math.cos(ang) * ILE.rx * ray, y: pos ? pos.y : COFFRE.y + Math.sin(ang) * ILE.ry * ray,
-    pv, max: pv, or: R.or * m.region.or * (dore ? 12 : 1),
+    pv, max: pv, or: R.or * m.region.or * (dore ? m.st.valeurDore : 1),
     vitesse: R.vitesse * (dore ? 2.2 : 1), taille: R.taille, tuile: m.region.monstres[role],
     dore, cap: a() * 6.28, lent: 0, touche: 0,
   });
@@ -130,6 +155,7 @@ function larguer(m, type, x, y) {
 
 function lacherPieces(m, x, y, valeur) {
   valeur = Math.max(1, Math.round(valeur * m.st.valeur));
+  if (m.st.jackpot && m.alea() < m.st.jackpot) valeur *= 3;
   const n = Math.min(10, Math.max(1, Math.round(Math.sqrt(valeur / m.region.or))));
   for (let i = 0; i < n; i++) {
     const ang = m.alea() * 6.28, f = 30 + m.alea() * 80;
@@ -137,27 +163,38 @@ function lacherPieces(m, x, y, valeur) {
   }
 }
 
-function blesser(m, e, degats, butin) {
+function blesser(m, e, degats, butin, rebond) {
   if (e.pv <= 0) return;
   const crit = m.alea() < m.st.critique;
-  const d = degats * (crit ? 3 : 1);
+  const d = degats * (crit ? m.st.critMult : 1) * (e.boss ? m.st.chasseur * (e.maudit ? 1 + 0.08 * m.st.n('sp_vaudou') : 1) : 1);
   e.pv -= d; e.touche = 0.12;
   m.textes.push({ x: e.x, y: e.y - 16, t: Math.ceil(d), c: crit ? '#ffd34d' : '#fff', vie: 0.6 });
-  if (e.pv > 0) return;
+  if (!rebond && m.st.ricochet && m.alea() < m.st.ricochet) {
+    const autre = m.monstres.find((o) => o !== e && o.pv > 0 && Math.hypot(o.x - e.x, o.y - e.y) < 120);
+    if (autre) blesser(m, autre, degats / 2, butin, true);
+  }
+  if (e.pv > (e.boss ? 0 : e.max * m.st.achever)) return;
+  e.pv = 0;
   m.effets.push({ x: e.x, y: e.y, r: 18 * e.taille / 2, c: '#fff', vie: 0.25, max: 0.25 });
   lacherPieces(m, e.x, e.y, e.or * (1 + (butin || 0) + m.st.butin));
   m.evenements.push('mort');
   m.stats.tues++; if (e.dore) m.stats.dores++;
+  // Sablier retourné : du temps gagné tous les 40 monstres
+  if (m.phase === 'combat' && !m.boss && m.stats.tues % 40 === 0 && m.horloge < m.st.n('horloge')) { m.horloge++; m.temps += 1; }
   if (e.boss) { m.victoire = true; m.temps = Math.min(m.temps, 0.8); }
 }
 
 function majHeros(m, h, dt) {
-  const H = HEROS[h.type];
+  const H = HEROS[h.type], n = m.st.n, sp = n('sp_' + h.type);
   h.frappe = Math.max(0, h.frappe - dt);
   h.marche = false;
   if (h.stun > 0) { h.stun -= dt; return; }
-  const rythme = m.heros.some((o) => o !== h && HEROS[o.type].rythme && Math.hypot(o.x - h.x, o.y - h.y) < 140);
-  h.recharge -= dt * m.st.cadence * (rythme ? 1.25 : 1);
+  const porteeRythme = 140 + 30 * n('sp_bosco');
+  const rythme = m.heros.some((o) => o !== h && HEROS[o.type].rythme && Math.hypot(o.x - h.x, o.y - h.y) < porteeRythme);
+  const vif = h.type === 'second' ? 1 + 0.12 * sp : 1;
+  let cadence = m.st.cadence * vif * (rythme ? 1.25 + 0.08 * n('sp_bosco') : 1) * (m.t < 5 ? 1 + m.st.charge : 1);
+  if (h.type === 'charpentier') cadence *= 1 + 0.15 * sp;
+  h.recharge -= dt * cadence;
   if (H.soin) for (const o of m.heros) if (Math.hypot(o.x - h.x, o.y - h.y) < 160) o.stun = 0;
   let cible = null, dmin = Infinity;
   for (const e of m.monstres) {
@@ -165,26 +202,34 @@ function majHeros(m, h, dt) {
     if (d < dmin && e.pv > 0) { dmin = d; cible = e; }
   }
   if (!cible) return;
-  if (dmin > H.portee) {
-    const d = Math.hypot(cible.x - h.x, cible.y - h.y) || 1, v = H.vitesse * m.st.vitesse * dt;
+  if (dmin > H.portee * m.st.portee) {
+    const d = Math.hypot(cible.x - h.x, cible.y - h.y) || 1, v = H.vitesse * m.st.vitesse * vif * dt;
     h.marche = true; h.gauche = cible.x < h.x;
     h.x += (cible.x - h.x) / d * v; h.y += (cible.y - h.y) / d * v;
   } else if (h.recharge <= 0) {
     h.recharge = H.cadence; h.frappe = 0.3; h.gauche = cible.x < h.x;
-    if (H.tir) m.tirs.push({ x: h.x, y: h.y, cible, h: H, v: 420 });
-    else frapper(m, H, h, cible);
+    if (H.tir) {
+      m.tirs.push({ x: h.x, y: h.y, cible, h: H, qui: h, v: 420 });
+      if (h.type === 'vigie' && m.alea() < 0.2 * sp) m.tirs.push({ x: h.x, y: h.y - 12, cible, h: H, qui: h, v: 340 });
+    } else frapper(m, H, h, cible, h);
   }
 }
 
-function frapper(m, H, origine, cible) {
-  const deg = H.degats * m.st.degats;
-  if (!H.zone) return blesser(m, cible, deg, H.butin);
+// Ce que les talents ajoutent aux coups d'un pirate donné.
+function frapper(m, H, origine, cible, qui) {
+  const n = m.st.n, type = qui.type, sp = n('sp_' + type);
+  const remontant = n('sp_chirurgien') && m.heros.some((o) => o !== qui && HEROS[o.type].soin && Math.hypot(o.x - qui.x, o.y - qui.y) < 160);
+  const deg = H.degats * m.st.degats * (1 + 0.3 * n('fo_' + type)) * (remontant ? 1 + 0.1 * n('sp_chirurgien') : 1) * (type === 'gabier' && m.alea() < 0.12 * sp ? m.st.critMult : 1);
+  const butin = (H.butin || 0) + (type === 'cuisinier' ? 0.1 * sp : type === 'quartier' ? 0.15 * sp : 0);
+  const zone = H.zone && H.zone * (1 + (type === 'mousse' || type === 'artificier' ? 0.15 * sp : type === 'canonnier' ? 0.2 * sp : 0));
+  if (type === 'vaudou') cible.maudit = true;
+  if (!zone) return blesser(m, cible, deg, butin);
   const centre = H.tir ? cible : origine;
-  m.effets.push({ x: centre.x, y: centre.y, r: H.zone + 8, c: H.tir || '#ffffff', vie: 0.2, max: 0.2 });
+  m.effets.push({ x: centre.x, y: centre.y, r: zone + 8, c: H.tir || '#ffffff', vie: 0.2, max: 0.2 });
   for (const e of m.monstres) {
-    if (e === cible || Math.hypot(e.x - centre.x, e.y - centre.y) <= H.zone + e.taille * 6) {
+    if (e === cible || Math.hypot(e.x - centre.x, e.y - centre.y) <= zone + e.taille * 6) {
       if (H.gel && !e.boss) e.lent = 1.5;
-      blesser(m, e, deg, H.butin);
+      blesser(m, e, deg, butin);
     }
   }
 }
@@ -200,14 +245,14 @@ function majGardien(m, b, dt) {
       return true;
     });
     if (soin) {
-      soin = Math.min(soin, b.max * 0.08); b.pv = Math.min(b.max, b.pv + soin);
+      soin = Math.min(soin, b.max * 0.08) * (m.st.familier === 'tortue' ? 1 - 0.25 * m.st.n('d2_tortue') : 1); b.pv = Math.min(b.max, b.pv + soin);
       m.textes.push({ x: b.x, y: b.y - 50, t: 'MIAM +' + Math.round(soin), c: '#7dff8a', vie: 1.2 });
     }
   }
   // Onde de choc annoncée : les héros proches sont assommés.
   if (b.onde <= 0) {
-    b.onde = b.rythme;
-    for (const h of m.heros) if (Math.hypot(h.x - b.x, h.y - b.y) < 120) h.stun = m.st.familier === 'tortue' ? 0 : 1.6;
+    b.onde = b.rythme * m.st.onde;
+    for (const h of m.heros) if (Math.hypot(h.x - b.x, h.y - b.y) < 120) h.stun = m.st.familier === 'tortue' ? 0 : m.st.etourdi;
     m.effets.push({ x: b.x, y: b.y, r: 120, c: '#ff6a4d', vie: 0.4, max: 0.4 });
     for (let i = 0; i < b.renforts; i++) apparition(m, i % 2, { x: b.x + (i - b.renforts / 2) * 50, y: b.y + 50 });
   }
@@ -227,27 +272,44 @@ const allerVers = (o, but, vitesse, dt) => {
 function majFamilier(m, dt) {
   const p = m.pet, gant = m.gant.x > 0 ? m.gant : COFFRE, pres = { x: gant.x + 40, y: gant.y + 20 };
   p.recharge -= dt;
+  const n = m.st.n;
   if (p.type === 'perroquet') {
     // il va chercher la pièce libre la plus proche de lui, puis la rapporte au gant
     let cible = null, dmin = 420;
     for (const c of m.pieces) { const d = Math.hypot(c.x - p.x, c.y - p.y); if (!c.vol && d < dmin) { dmin = d; cible = c; } }
-    if (!cible) allerVers(p, pres, 260, dt);
-    else if (allerVers(p, cible, 420, dt) < 8) { ramasser(m, cible); }
+    const v = 1 + 0.25 * n('d1_perroquet');
+    if (!cible) allerVers(p, pres, 260 * v, dt);
+    else if (allerVers(p, cible, 420 * v, dt) < 8) {
+      ramasser(m, cible);
+      const r = 30 * n('d2_perroquet');
+      if (r) for (const c of m.pieces) if (Math.hypot(c.x - p.x, c.y - p.y) < r) ramasser(m, c);
+    }
   } else if (p.type === 'croco' && m.phase === 'combat') {
     let cible = null, dmin = 260;
     for (const e of m.monstres) { const d = Math.hypot(e.x - gant.x, e.y - gant.y); if (d < dmin) { dmin = d; cible = e; } }
     if (!cible) allerVers(p, pres, 220, dt);
-    else if (allerVers(p, cible, 260, dt) < 30 && p.recharge <= 0) { p.recharge = 1.2; mordre(m, cible, 30, 9 * m.st.degats, '#7fe06a'); }
+    else if (allerVers(p, cible, 260, dt) < 30 && p.recharge <= 0) {
+      p.recharge = 1.2 - 0.15 * n('d2_croco');
+      mordre(m, cible, 30 + 14 * n('d2_croco'), 9 * m.st.degats * (1 + 0.35 * n('d1_croco')), '#7fe06a');
+    }
   } else if (p.type === 'requin' && m.phase === 'combat') {
     allerVers(p, pres, 240, dt);
     if (p.recharge <= 0 && m.monstres.length) {
-      p.recharge = 6;
+      p.recharge = 6 - 0.8 * n('d2_requin');
       const voisins = (e) => m.monstres.filter((o) => Math.hypot(o.x - e.x, o.y - e.y) < 110).length;
       const cible = m.monstres.reduce((a, b) => (voisins(b) > voisins(a) ? b : a));
       p.x = cible.x; p.y = cible.y; p.saute = 0.7;
-      mordre(m, cible, 110, 25 * m.st.degats, '#7fd8ff');
+      mordre(m, cible, 110, 25 * m.st.degats * (1 + 0.35 * n('d1_requin')), '#7fd8ff');
     }
-  } else allerVers(p, pres, p.type === 'tortue' ? 150 : 260, dt);
+  } else {
+    allerVers(p, pres, p.type === 'tortue' ? 150 : 260, dt);
+    // Ramasse-miettes : le crabe avale de temps en temps des pièces n'importe où
+    if (p.type === 'crabe' && n('d2_crabe') && p.recharge <= 0) {
+      p.recharge = 1;
+      let k = 2 * n('d2_crabe');
+      for (const c of m.pieces) if (k > 0 && !c.vol) { ramasser(m, c); k--; }
+    }
+  }
   p.saute = Math.max(0, (p.saute || 0) - dt);
 }
 
@@ -255,12 +317,12 @@ function ramasser(m, p) { if (!p.vol) p.vol = 1; }
 
 function avaler(m, p) {
   if (m.phase === 'rot') { m.gain += p.v * m.st.rot; m.evenements.push('piece'); return; }
-  m.chaine = 1.2;
-  m.appetit = Math.min(1, m.appetit + 0.012 * m.st.appetit);
+  m.chaine = m.st.chaine;
+  m.appetit = Math.min(m.st.appetitMax, m.appetit + 0.012 * m.st.appetit);
   m.contenu += p.v * (1 + m.appetit);
   m.evenements.push('piece');
   const suivant = EVOLUTIONS[m.evolution + 1];
-  if (suivant && m.contenu >= suivant.seuil) {
+  if (suivant && m.contenu >= suivant.seuil * m.st.evolution) {
     m.evolution++; m.evenements.push('evolution');
     m.textes.push({ x: COFFRE.x, y: COFFRE.y - 70, t: suivant.nom + ' ! ×' + suivant.mult, c: suivant.couleur, vie: 2 });
   }
@@ -270,21 +332,21 @@ function langue(m) {
   if (m.recharge > 0 || m.phase === 'fini') return false;
   m.recharge = m.st.langue;
   m.stats.langue++;
-  for (const p of m.pieces) if (Math.hypot(p.x - m.gant.x, p.y - m.gant.y) < 210) ramasser(m, p);
-  m.effets.push({ x: m.gant.x, y: m.gant.y, r: 210, c: '#ff6f91', vie: 0.35, max: 0.35 });
+  for (const p of m.pieces) if (!p.vol && Math.hypot(p.x - m.gant.x, p.y - m.gant.y) < m.st.porteeLangue) { p.v *= m.st.salive; ramasser(m, p); }
+  m.effets.push({ x: m.gant.x, y: m.gant.y, r: m.st.porteeLangue, c: '#ff6f91', vie: 0.35, max: 0.35 });
   m.evenements.push('langue');
   return true;
 }
 
 function commencerRot(m) {
-  m.phase = 'rot'; m.temps = 7; m.monstres = []; m.tirs = []; m.heros = []; m.boss = null;
+  m.phase = 'rot'; m.temps = m.st.dureeRot; m.monstres = []; m.tirs = []; m.heros = []; m.boss = null;
   m.pieces = [];
-  const total = m.contenu * EVOLUTIONS[m.evolution].mult;
+  const total = m.contenu * EVOLUTIONS[m.evolution].mult * m.st.dorure;
   m.totalRot = total;
   const n = total > 0 ? Math.min(140, 12 + Math.round(Math.sqrt(total))) : 0;
   for (let i = 0; i < n; i++) {
     // les pièces restent autour du coffre : 2,12 convertit la distance voulue en vitesse de départ (frottement du Rot)
-    const ang = m.alea() * 6.28, r = (0.2 + 0.8 * Math.sqrt(m.alea())) * 2.12;
+    const ang = m.alea() * 6.28, r = (0.2 + 0.8 * Math.sqrt(m.alea())) * 2.12 * m.st.zoneRot;
     m.pieces.push({ x: COFFRE.x, y: COFFRE.y, vx: Math.cos(ang) * r * m.zoneRot.rx, vy: Math.sin(ang) * r * m.zoneRot.ry, v: total / n, vie: 99, vol: 0 });
   }
   m.evenements.push('rot');
@@ -296,7 +358,7 @@ function terminer(m) {
   m.pieces = [];
   m.phase = 'fini';
   const s = m.s;
-  m.gain = Math.round(m.gain);
+  m.gain = Math.round(m.gain * m.st.interets);
   s.or += m.gain; s.sorties++; s.record = Math.max(s.record, m.gain);
   if (m.victoire) s.debloque = Math.max(s.debloque, m.region.niveau + 1);
   majQuetes(s, m);
@@ -349,11 +411,12 @@ function majQuetes(s, m) {
   }
 }
 const texteContrat = (c, format) => CONTRATS[c.type].texte(format(c.but));
+const primeQuete = (s, c) => Math.round(c.prime * (1 + 0.15 * niveau(s, 'contrats')));
 // i = -1 pour l'histoire, sinon le numéro du contrat.
 function reclamer(s, i) {
   const q = quetes(s), c = i < 0 ? histoire(s) : q.contrats[i];
   if (c.fait < c.but) return false;
-  s.or += c.prime;
+  s.or += primeQuete(s, c);
   if (i < 0) q.histoire++;
   else { q.finis++; q.faits[c.type] = (q.faits[c.type] || 0) + 1; q.contrats[i] = nouveauContrat(s); }
   return true;
@@ -365,11 +428,15 @@ function avancer(m, dt) {
   m.t += dt; m.temps -= dt;
   m.recharge = Math.max(0, m.recharge - dt);
   m.chaine -= dt;
+  if (m.phase === 'combat' && m.st.n('souffle')) {
+    m.souffle += dt;
+    if (m.souffle >= 16 - 3 * m.st.n('souffle')) { m.souffle = 0; m.restants++; }
+  }
   if (m.chaine <= 0) m.appetit = Math.max(0, m.appetit - dt * 0.5);
 
   if (m.phase === 'combat') {
     m.spawn -= dt;
-    if (m.spawn <= 0 && !m.boss && m.monstres.length < 90) { apparition(m); m.spawn = 0.28 / m.st.monstres; }
+    if (m.spawn <= 0 && !m.boss && m.monstres.length < 90 + 10 * m.st.n('appats')) { apparition(m); m.spawn = 0.28 / m.st.monstres; }
     for (const e of m.monstres) {
       e.touche = Math.max(0, e.touche - dt); e.lent = Math.max(0, e.lent - dt);
       const v = e.vitesse * (e.lent > 0 ? 0.5 : 1) * dt;
@@ -386,7 +453,7 @@ function avancer(m, dt) {
     for (const h of m.heros) majHeros(m, h, dt);
     for (const t of m.tirs) {
       const dx = t.cible.x - t.x, dy = t.cible.y - t.y, d = Math.hypot(dx, dy), pas = t.v * dt;
-      if (d <= pas) { t.fini = true; if (t.cible.pv > 0) frapper(m, t.h, t, t.cible); }
+      if (d <= pas) { t.fini = true; if (t.cible.pv > 0) frapper(m, t.h, t, t.cible, t.qui); }
       else { t.x += dx / d * pas; t.y += dy / d * pas; }
     }
     m.tirs = m.tirs.filter((t) => !t.fini);
@@ -403,6 +470,10 @@ function avancer(m, dt) {
       if (Math.hypot(COFFRE.x - p.x, COFFRE.y - p.y) < 14) { p.pris = true; avaler(m, p); }
     } else {
       p.x += p.vx * dt; p.y += p.vy * dt;
+      if (m.st.aimant) {
+        const dx = m.gant.x - p.x, dy = m.gant.y - p.y, d = Math.hypot(dx, dy);
+        if (d < m.st.gant + 35 * m.st.aimant && d > 1) { p.x += dx / d * 60 * m.st.aimant * dt; p.y += dy / d * 60 * m.st.aimant * dt; }
+      }
       const frein = Math.pow(m.phase === 'rot' ? 0.12 : 0.02, dt); p.vx *= frein; p.vy *= frein;
       if (surIle(p)) { p.vx = -p.vx * 0.5; p.vy = -p.vy * 0.5; }
       if (m.phase === 'combat') p.vie -= dt;
@@ -418,4 +489,4 @@ function avancer(m, dt) {
   if (m.temps <= 0) { if (m.phase === 'combat') commencerRot(m); else terminer(m); }
 }
 
-if (typeof module !== 'undefined') module.exports = { quetes, reclamer, histoire, aReclamer, talent, acheter, sauvegardeNeuve, nouvelleExpedition, avancer, larguer, langue, prixForge, niveau };
+if (typeof module !== 'undefined') module.exports = { primeQuete, quetes, reclamer, histoire, aReclamer, talent, acheter, sauvegardeNeuve, nouvelleExpedition, avancer, larguer, langue, prixForge, niveau };

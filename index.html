@@ -38,11 +38,13 @@
   </section>
 
   <section class="ecran" id="atelier" hidden>
-    <header><h2>Le port</h2><b id="bourse"></b><button id="ongletTalents" type="button">Talents</button><button id="ongletQuetes" type="button">Quêtes</button><button id="muet" type="button">Son activé</button><button id="effacer" type="button">Effacer</button></header>
+    <header><h2>Le port</h2><b id="bourse"></b><button id="ongletTalents" type="button">Talents</button><button id="ongletQuetes" type="button">Quêtes</button><button id="ongletCartes" type="button">Cartes</button><button id="muet" type="button">Son activé</button><button id="effacer" type="button">Effacer</button></header>
     <div id="niveaux"></div>
+    <div id="barreArbre"></div>
     <div id="arbre"></div>
     <div id="fiche"></div>
     <div id="quetes" hidden></div>
+    <div id="cartes" hidden></div>
     <footer><button id="sortir" class="gros" type="button">Lever l'ancre</button><button id="defi" class="gros rouge" type="button"></button></footer>
   </section>
 
@@ -50,18 +52,22 @@
     <h2>Choisis un porte-bonheur</h2>
     <div id="choix"></div>
     <p class="fin doigt">Touche : débarquer un pirate · Glisse : ramasser<br>Deux doigts, bords ou mini-carte : se déplacer</p>
-    <p class="fin clavier">Clic : débarquer un pirate · Survol : ramasser · ZQSD, flèches, bords ou mini-carte : se déplacer<br>Espace : la Langue · 1 à 8 : changer de pirate · Échap : pause</p>
+    <p class="fin clavier">Clic : débarquer un pirate · Survol : ramasser · ZQSD, flèches, bords ou mini-carte : se déplacer<br>Espace : la Langue · 1 à 9 et 0 : changer de pirate · Échap : pause</p>
   </section>
 
   <section class="ecran" id="bilan" hidden>
     <h2 id="bilanTitre"></h2><p id="bilanTxt"></p>
     <button id="retour" class="gros" type="button">Retour au port</button>
   </section>
+  <div id="loupe" hidden></div>
+  <div id="maj" role="status" hidden></div>
 </main>
+<script src="src/version.js"></script>
 <script src="src/data.js"></script>
 <script src="src/sim.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/main.js"></script>
 <script src="src/installer.js"></script>
+<script src="src/maj.js"></script>
 </body>
 </html>

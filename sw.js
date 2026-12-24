@@ -34,6 +34,8 @@ const FICHIERS = [
   'src/audio.js',
   'src/data.js',
   'src/installer.js',
+  'src/maj.js',
+  'src/version.js',
   'src/main.js',
   'src/sim.js',
 ];

@@ -27,7 +27,8 @@ function dimensionner() {
     zoom = Math.min((r.width < r.height ? 560 : 540) / Math.min(r.width, r.height), LARG / r.width, HAUT / r.height);
     VUE.l = Math.round(r.width * zoom); VUE.h = Math.round(r.height * zoom);
     const l = Math.round(Math.min(r.width * 0.3, 170) * zoom), h = Math.round(l * HAUT / LARG);
-    Object.assign(MINI, { x: VUE.l - l - 8, y: VUE.h - h - Math.round(76 * zoom), l, h });
+    // au-delà de 7 pirates, la barre d'équipage passe sur deux rangs
+    Object.assign(MINI, { x: VUE.l - l - 8, y: VUE.h - h - Math.round((Object.keys(S.heros).length > 7 ? 130 : 76) * zoom), l, h });
   } else {
     zoom = 1; VUE.l = 960; VUE.h = 576;
     Object.assign(MINI, { x: 752, y: 453, l: 200, h: 115 });
@@ -222,7 +223,7 @@ function barreTroupe() {
   herosPossedes().forEach((k, i) => {
     const b = el('button', 'carte' + (k === choisi ? ' choisi' : ''));
     b.title = HEROS[k].nom;
-    b.append(icone(HEROS[k].tuile), el('span', '', (i + 1) + ' · ' + HEROS[k].nom), el('small'));
+    b.append(icone(HEROS[k].tuile), el('span', '', (i < 10 ? (i + 1) % 10 + ' · ' : '') + HEROS[k].nom), el('small'));
     b.onclick = () => { choisi = k; barreTroupe(); };
     z.append(b);
   });
@@ -243,14 +244,19 @@ function atelier() {
   M = null; fond = peindreFond(infosNiveau(S.niveau)); centrer(); ecran('atelier'); Son.musique('port'); sauver();
   $('bourse').textContent = nombre(S.or) + ' pièces d\'or';
   dessinerNiveaux();
-  dessinerArbre();
   const attente = aReclamer(S);
   $('ongletQuetes').textContent = 'Quêtes' + (attente ? ' (' + attente + ' !)' : '');
   $('ongletTalents').classList.toggle('choisi', onglet === 'talents');
   $('ongletQuetes').classList.toggle('choisi', onglet === 'quetes');
-  $('arbre').hidden = $('fiche').hidden = onglet !== 'talents';
+  $('ongletCartes').classList.toggle('choisi', onglet === 'cartes');
+  $('arbre').hidden = $('barreArbre').hidden = $('fiche').hidden = onglet !== 'talents';
   $('quetes').hidden = onglet !== 'quetes';
+  $('cartes').hidden = onglet !== 'cartes';
+  $('niveaux').hidden = onglet === 'cartes';
+  $('atelier').classList.toggle('talents', onglet === 'talents');
   if (onglet === 'quetes') dessinerQuetes();
+  if (onglet === 'cartes') dessinerCartes();
+  if (onglet === 'talents') dessinerArbre(); // une fois visible, pour garder le défilement
   $('defi').textContent = 'Défier ' + infosNiveau(S.niveau).gardien.nom;
 }
 
@@ -266,6 +272,8 @@ function dessinerNiveaux() {
     return b;
   };
   const centre = el('span', 'niveau');
+  centre.title = 'Voir la carte';
+  centre.onclick = () => { onglet = 'cartes'; page = Math.floor(S.niveau / REGIONS.length); atelier(); };
   centre.append(el('b', '', 'Niveau ' + (S.niveau + 1) + ' · ' + info.nom), el('small', '', S.niveau < S.debloque ? 'Gardien vaincu ✓' : 'Bats ' + info.gardien.nom + ' pour passer au niveau suivant'));
   z.append(fleche('◀', S.niveau - 1, 'Niveau précédent'), icone(info.gardien.tuile, 40), centre, fleche('▶', S.niveau + 1, 'Niveau suivant'), fleche('⏭', S.debloque, 'Dernier niveau'));
 }
@@ -276,7 +284,7 @@ function dessinerQuetes() {
     const l = el('div', 'quete'), m = el('span', 'desc'), jauge = el('span', 'jauge'), plein = el('i');
     plein.style.width = Math.min(100, q.fait / q.but * 100) + '%'; jauge.append(plein);
     m.append(el('small', 'titre', titre), el('b', '', texte), jauge, el('small', '', nombre(q.fait) + ' / ' + nombre(q.but)));
-    const b = el('button', 'achat', (q.fait >= q.but ? 'Récupérer ' : 'Prime : ') + nombre(q.prime));
+    const b = el('button', 'achat', (q.fait >= q.but ? 'Récupérer ' : 'Prime : ') + nombre(primeQuete(S, q)));
     b.disabled = q.fait < q.but;
     b.onclick = () => { if (reclamer(S, i)) { Son.jouer('evolution'); atelier(); } };
     l.append(m, b); z.append(l);
@@ -286,45 +294,166 @@ function dessinerQuetes() {
   quetes(S).contrats.forEach((c, i) => ligne('Contrat', texteContrat(c, nombre), c, i));
 }
 
-// Arbre des talents : un clic sur une case affiche sa fiche en dessous.
-const caseX = (col) => 4 + (col - 1) * 10.2, caseY = (lig) => 7 + lig * 17.2;
-const iconeDe = (n, t) => (n.type === 'forge' || n.type === 'barre' || n.type === 'cale' ? t.fiche.ic : t.fiche.tuile);
-function dessinerArbre() {
-  const z = $('arbre'), ancien = z.firstChild && [z.scrollLeft, z.scrollTop]; z.textContent = '';
-  const toile = el('div', 'toile');
-  z.append(toile);
-  const NS = 'http://www.w3.org/2000/svg', traits = document.createElementNS(NS, 'svg');
-  traits.setAttribute('viewBox', '0 0 100 100'); traits.setAttribute('preserveAspectRatio', 'none');
-  toile.append(traits);
-  for (const [nom, col, lig] of BRANCHES) {
-    const e = el('span', 'branche', nom); e.style.left = caseX(col) + '%'; e.style.top = caseY(lig) + '%'; toile.append(e);
+// Aperçu des cartes : une page par tour des quatre îles.
+let page = 0;
+const decors = {}; // l'île ne dépend que de son rang dans la boucle : peinte une fois
+function carte(info, largeur, hauteur) {
+  const ile = info.niveau % REGIONS.length, c = el('canvas'), x = c.getContext('2d');
+  decors[ile] = decors[ile] || peindreFond(info);
+  c.width = largeur; c.height = hauteur; x.imageSmoothingEnabled = false;
+  x.drawImage(decors[ile], 0, 0, largeur, hauteur);
+  const t = largeur / 10, poser = (ref, px, py, taille) => tuile(x, ref, largeur * px - taille / 2, hauteur * py - taille / 2, taille);
+  [[0.24, 0.42], [0.3, 0.66], [0.72, 0.62], [0.68, 0.34], [0.42, 0.76], [0.8, 0.48]].forEach(([px, py], i) => poser(info.monstres[i % 3], px, py, t * 0.7));
+  poser(D(89), 0.5, 0.52, t);
+  poser(info.gardien.tuile, 0.5, 0.29, t * 1.7);
+  return c;
+}
+function agrandir(info) {
+  const z = $('loupe'); z.textContent = '';
+  z.append(carte(info, 960, 576), el('b', '', 'Niveau ' + (info.niveau + 1) + ' · ' + info.nom + ' (toucher pour fermer)'));
+  z.hidden = false;
+}
+function dessinerCartes() {
+  const z = $('cartes'); z.textContent = '';
+  const dernierePage = Math.floor(S.debloque / REGIONS.length) + 1;
+  page = Math.max(0, Math.min(dernierePage, page));
+  const tete = el('div', 'pages');
+  const fleche = (texte, vers) => { const b = el('button', 'fleche', texte); b.disabled = vers < 0 || vers > dernierePage; b.onclick = () => { page = vers; dessinerCartes(); }; return b; };
+  tete.append(fleche('◀', page - 1), el('b', '', 'Niveaux ' + (page * REGIONS.length + 1) + ' à ' + (page + 1) * REGIONS.length), fleche('▶', page + 1));
+  const grille = el('div', 'grille');
+  for (let i = 0; i < REGIONS.length; i++) {
+    const n = page * REGIONS.length + i, info = infosNiveau(n), ouvert = n <= S.debloque;
+    const bloc = el('div', 'apercu' + (n === S.niveau ? ' choisi' : '') + (ouvert ? '' : ' ferme'));
+    bloc.dataset.niveau = n + 1;
+    const image = el('button', 'vignette'); image.title = 'Agrandir la carte'; image.append(carte(info, 320, 192)); image.onclick = () => agrandir(info);
+    const monstres = el('span', 'monstres'); info.monstres.forEach((t) => monstres.append(icone(t, 32)));
+    const b = el('button', 'achat', n === S.niveau ? 'Cap actuel' : ouvert ? 'Mettre le cap' : '🔒 Bats le niveau ' + n);
+    b.disabled = !ouvert || n === S.niveau;
+    b.onclick = () => { S.niveau = n; atelier(); };
+    bloc.append(image, el('b', '', (n + 1) + ' · ' + info.nom + (n < S.debloque ? ' ✓' : '')), monstres,
+      el('small', '', info.gardien.nom), el('small', '', nombre(info.gardien.pv) + ' PV · prime ' + nombre(info.gardien.prime)), b);
+    grille.append(bloc);
   }
+  z.append(tete, grille);
+}
+
+// ---------- Arbre des talents ----------
+// Mise en place : une branche par bloc, à gauche ou à droite de la barre ; les feuilles se suivent de haut en bas.
+const PAS = { x: 108, y: 84 }, COTES = [['Équipage', -1], ['Butin', -1], ['Armement', 1], ['Le coffre', 1], ['Animaux', 1]];
+const plan = (() => {
+  const pos = { barre: { col: 0, lig: 0 } }, titres = [];
+  for (const cote of [-1, 1]) {
+    let lig = 0;
+    for (const [nom, c] of COTES) {
+      if (c !== cote) continue;
+      titres.push({ nom, col: cote, lig });
+      lig += 0.7;
+      const placer = (n, prof) => {
+        const enfants = ARBRE.filter((e) => e.parent === n.id);
+        const lignes = enfants.map((e) => placer(e, prof + 1));
+        const l = lignes.length ? (lignes[0] + lignes[lignes.length - 1]) / 2 : lig++;
+        pos[n.id] = { col: cote * prof, lig: l };
+        return l;
+      };
+      ARBRE.filter((n) => n.parent === 'barre' && n.branche === nom).forEach((n) => placer(n, 1));
+      lig += 0.2;
+    }
+    const ids = Object.keys(pos).filter((id) => Math.sign(pos[id].col) === cote), decale = (lig - 1) / 2;
+    ids.forEach((id) => { pos[id].lig -= decale; });
+    titres.filter((t) => t.col === cote).forEach((t) => { t.lig -= decale; });
+  }
+  const toutes = [...Object.values(pos), ...titres], cols = toutes.map((p) => p.col), ligs = toutes.map((p) => p.lig);
+  const x0 = Math.min(...cols) - 0.6, y0 = Math.min(...ligs) - 0.6;
+  return {
+    pos, titres, l: (Math.max(...cols) + 0.6 - x0) * PAS.x, h: (Math.max(...ligs) + 0.8 - y0) * PAS.y,
+    x: (col) => (col - x0) * PAS.x, y: (lig) => (lig - y0) * PAS.y,
+  };
+})();
+let loupe = 0.8, centreVoulu = 'barre';
+const iconeDe = (n, t) => (n.type === 'forge' || n.type === 'barre' || n.type === 'cale' ? t.fiche.ic : t.fiche.tuile);
+const MARQUES = { fo: '⚔', sp: '★', d1: '⚔', d2: '★' };
+const achetable = (t) => t.ouvert && t.prix !== null && S.or >= t.prix;
+
+function barreArbre() {
+  const z = $('barreArbre'); z.textContent = '';
+  let acquis = 0; const prets = {};
+  for (const n of ARBRE) { const t = talent(S, n); if (t.niv) acquis++; if (n.branche && achetable(t)) prets[n.branche] = (prets[n.branche] || 0) + 1; }
+  z.append(el('b', 'compte', acquis + ' / ' + ARBRE.length));
+  for (const [nom] of COTES) {
+    const b = el('button', '', nom + (prets[nom] ? ' (' + prets[nom] + ')' : ''));
+    b.dataset.branche = nom;
+    b.onclick = () => { centreVoulu = ARBRE.find((n) => n.parent === 'barre' && n.branche === nom).id; selection = centreVoulu; dessinerArbre(); };
+    z.append(b);
+  }
+  for (const [texte, k, id] of [['−', 0.8, 'dezoom'], ['+', 1.25, 'zoom']]) {
+    const b = el('button', 'loupe', texte); b.id = id; b.title = k < 1 ? 'Dézoomer' : 'Zoomer';
+    b.onclick = () => {
+      const z2 = $('arbre'), cx = (z2.scrollLeft + z2.clientWidth / 2) / loupe, cy = (z2.scrollTop + z2.clientHeight / 2) / loupe;
+      loupe = Math.max(0.4096, Math.min(1.5625, loupe * k)); dessinerArbre();
+      z2.scrollLeft = cx * loupe - z2.clientWidth / 2; z2.scrollTop = cy * loupe - z2.clientHeight / 2;
+    };
+    z.append(b);
+  }
+}
+
+function dessinerArbre() {
+  const z = $('arbre'), garde = z.firstChild && !centreVoulu && [z.scrollLeft, z.scrollTop]; z.textContent = '';
+  const cadre = el('div', 'cadre'), toile = el('div', 'toile');
+  cadre.style.width = plan.l * loupe + 'px'; cadre.style.height = plan.h * loupe + 'px';
+  toile.style.width = plan.l + 'px'; toile.style.height = plan.h + 'px'; toile.style.transform = 'scale(' + loupe + ')';
+  cadre.append(toile); z.append(cadre);
+  const NS = 'http://www.w3.org/2000/svg', traits = document.createElementNS(NS, 'svg');
+  traits.setAttribute('viewBox', '0 0 ' + plan.l + ' ' + plan.h); traits.setAttribute('width', plan.l); traits.setAttribute('height', plan.h);
+  toile.append(traits);
+  const placer = (e, p) => { e.style.left = plan.x(p.col) + 'px'; e.style.top = plan.y(p.lig) + 'px'; };
+  for (const titre of plan.titres) { const e = el('span', 'branche', titre.nom); placer(e, { col: titre.col * 1.3, lig: titre.lig }); toile.append(e); }
   for (const n of ARBRE) {
-    const t = talent(S, n), parent = ARBRE.find((x) => x.id === n.parent);
-    if (parent) {
-      const l = document.createElementNS(NS, 'line');
-      for (const [k, v] of [['x1', caseX(parent.col)], ['y1', caseY(parent.lig)], ['x2', caseX(n.col)], ['y2', caseY(n.lig)]]) l.setAttribute(k, v);
+    const t = talent(S, n), p = plan.pos[n.id];
+    if (n.parent) {
+      const a = plan.pos[n.parent], l = document.createElementNS(NS, 'path'), x1 = plan.x(a.col), x2 = plan.x(p.col), mi = (x1 + x2) / 2;
+      l.setAttribute('d', `M${x1} ${plan.y(a.lig)}C${mi} ${plan.y(a.lig)} ${mi} ${plan.y(p.lig)} ${x2} ${plan.y(p.lig)}`);
       if (t.niv) l.classList.add('pris');
       traits.append(l);
     }
     const b = el('button', 'noeud');
     b.dataset.id = n.id;
     b.title = t.fiche.nom;
-    b.style.left = caseX(n.col) + '%'; b.style.top = caseY(n.lig) + '%';
+    placer(b, p);
     if (!t.ouvert) b.classList.add('ferme');
     if (t.niv) b.classList.add('pris');
-    if (t.ouvert && t.prix !== null && S.or >= t.prix) b.classList.add('achetable');
+    if (achetable(t)) b.classList.add('achetable');
     if (n.id === selection) b.classList.add('choisi');
     b.append(icone(iconeDe(n, t)));
+    const marque = MARQUES[n.id.slice(0, 2)];
+    if (n.id[2] === '_' && marque) b.append(el('i', 'marque', marque));
     if (n.type === 'forge') b.append(el('small', '', t.max === Infinity ? 'niv. ' + t.niv : t.niv + '/' + t.max));
     if (n.type === 'familier' && S.familier === n.id) b.append(el('small', '', 'à bord'));
+    b.append(el('span', 'nom', n.id.startsWith('fo_') ? 'Entraînement' : t.fiche.nom));
     b.onclick = () => { selection = n.id; dessinerArbre(); };
     toile.append(b);
   }
-  if (ancien) [z.scrollLeft, z.scrollTop] = ancien;
-  else [z.scrollLeft, z.scrollTop] = [(z.scrollWidth - z.clientWidth) / 2, (z.scrollHeight - z.clientHeight) / 2];
+  if (garde) [z.scrollLeft, z.scrollTop] = garde;
+  else if (z.clientWidth) {
+    const p = plan.pos[centreVoulu || selection];
+    z.scrollLeft = plan.x(p.col) * loupe - z.clientWidth / 2; z.scrollTop = plan.y(p.lig) * loupe - z.clientHeight / 2;
+    centreVoulu = null;
+  }
+  barreArbre();
   fiche();
 }
+// À la souris, on fait glisser l'arbre ; au doigt, le défilement normal suffit.
+(() => {
+  const z = $('arbre'); let prise = null, glisse = false;
+  z.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.button === 0) { prise = { x: e.clientX, y: e.clientY, l: z.scrollLeft, t: z.scrollTop }; glisse = false; } });
+  addEventListener('pointermove', (e) => {
+    if (!prise) return;
+    const dx = e.clientX - prise.x, dy = e.clientY - prise.y;
+    if (Math.hypot(dx, dy) > 6) glisse = true;
+    if (glisse) { z.scrollLeft = prise.l - dx; z.scrollTop = prise.t - dy; }
+  });
+  addEventListener('pointerup', () => { prise = null; });
+  z.addEventListener('click', (e) => { if (glisse) { e.stopPropagation(); e.preventDefault(); glisse = false; } }, true);
+})();
 function fiche() {
   const z = $('fiche'), n = ARBRE.find((x) => x.id === selection), t = talent(S, n);
   z.textContent = '';
@@ -361,7 +490,7 @@ function choisirRelique(gardien) {
 
 function partir(relique, gardien) {
   M = nouvelleExpedition(S, relique, gardien);
-  ajusterRot();
+  dimensionner();
   if (mobile) M.st.gant *= 1.5; // le doigt est moins précis que la souris
   doigts.clear(); geste = null; $('pauseBtn').textContent = 'II';
   if (!S.heros[choisi]) choisi = 'mousse';
@@ -443,7 +572,7 @@ addEventListener('keydown', (e) => {
   if (DIRECTIONS[e.code]) { e.preventDefault(); touches.add(e.code); }
   else if (e.code === 'Space') { e.preventDefault(); if (!pause) langue(M); }
   else if (e.code === 'Escape') pause = !pause;
-  else { const k = herosPossedes()[Number(e.key) - 1]; if (k) { choisi = k; barreTroupe(); } }
+  else if (/^[0-9]$/.test(e.key)) { const k = herosPossedes()[(Number(e.key) + 9) % 10]; if (k) { choisi = k; barreTroupe(); } }
 });
 $('langue').onclick = (e) => { e.target.blur(); if (M) langue(M); };
 $('pauseBtn').onclick = (e) => { pause = !pause; e.target.textContent = pause ? '▶' : 'II'; };
@@ -453,6 +582,8 @@ $('defi').onclick = () => choisirRelique(true);
 $('retour').onclick = atelier;
 $('ongletTalents').onclick = () => { onglet = 'talents'; atelier(); };
 $('ongletQuetes').onclick = () => { onglet = 'quetes'; atelier(); };
+$('ongletCartes').onclick = () => { onglet = 'cartes'; page = Math.floor(S.niveau / REGIONS.length); atelier(); };
+$('loupe').onclick = () => { $('loupe').hidden = true; };
 $('muet').onclick = (e) => { Son.basculer(); e.target.textContent = Son.muet ? 'Son coupé' : 'Son activé'; };
 $('effacer').onclick = () => { if (confirm('Effacer la sauvegarde ?')) { S = sauvegardeNeuve(); sauver(); accueil(); } };
 
