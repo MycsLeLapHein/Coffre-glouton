@@ -273,7 +273,7 @@ function dessinerNiveaux() {
   };
   const centre = el('span', 'niveau');
   centre.title = 'Voir la carte';
-  centre.onclick = () => { onglet = 'cartes'; page = Math.floor(S.niveau / REGIONS.length); atelier(); };
+  centre.onclick = () => { onglet = 'cartes'; atelier(); };
   centre.append(el('b', '', 'Niveau ' + (S.niveau + 1) + ' · ' + info.nom), el('small', '', S.niveau < S.debloque ? 'Gardien vaincu ✓' : 'Bats ' + info.gardien.nom + ' pour passer au niveau suivant'));
   z.append(fleche('◀', S.niveau - 1, 'Niveau précédent'), icone(info.gardien.tuile, 40), centre, fleche('▶', S.niveau + 1, 'Niveau suivant'), fleche('⏭', S.debloque, 'Dernier niveau'));
 }
@@ -294,8 +294,7 @@ function dessinerQuetes() {
   quetes(S).contrats.forEach((c, i) => ligne('Contrat', texteContrat(c, nombre), c, i));
 }
 
-// Aperçu des cartes : une page par tour des quatre îles.
-let page = 0;
+// Aperçu des cartes : un parcours de haut en bas, niveau 1 en premier.
 const decors = {}; // l'île ne dépend que de son rang dans la boucle : peinte une fois
 function carte(info, largeur, hauteur) {
   const ile = info.niveau % REGIONS.length, c = el('canvas'), x = c.getContext('2d');
@@ -315,26 +314,26 @@ function agrandir(info) {
 }
 function dessinerCartes() {
   const z = $('cartes'); z.textContent = '';
-  const dernierePage = Math.floor(S.debloque / REGIONS.length) + 1;
-  page = Math.max(0, Math.min(dernierePage, page));
-  const tete = el('div', 'pages');
-  const fleche = (texte, vers) => { const b = el('button', 'fleche', texte); b.disabled = vers < 0 || vers > dernierePage; b.onclick = () => { page = vers; dessinerCartes(); }; return b; };
-  tete.append(fleche('◀', page - 1), el('b', '', 'Niveaux ' + (page * REGIONS.length + 1) + ' à ' + (page + 1) * REGIONS.length), fleche('▶', page + 1));
-  const grille = el('div', 'grille');
-  for (let i = 0; i < REGIONS.length; i++) {
-    const n = page * REGIONS.length + i, info = infosNiveau(n), ouvert = n <= S.debloque;
+  const parcours = el('div', 'parcours');
+  // tous les niveaux atteints, puis quelques-uns à venir
+  for (let n = 0; n < S.debloque + 1 + REGIONS.length; n++) {
+    const info = infosNiveau(n), ouvert = n <= S.debloque;
     const bloc = el('div', 'apercu' + (n === S.niveau ? ' choisi' : '') + (ouvert ? '' : ' ferme'));
     bloc.dataset.niveau = n + 1;
     const image = el('button', 'vignette'); image.title = 'Agrandir la carte'; image.append(carte(info, 320, 192)); image.onclick = () => agrandir(info);
-    const monstres = el('span', 'monstres'); info.monstres.forEach((t) => monstres.append(icone(t, 32)));
+    const texte = el('span', 'desc'), monstres = el('span', 'monstres'); info.monstres.forEach((t) => monstres.append(icone(t, 32)));
     const b = el('button', 'achat', n === S.niveau ? 'Cap actuel' : ouvert ? 'Mettre le cap' : '🔒 Bats le niveau ' + n);
     b.disabled = !ouvert || n === S.niveau;
     b.onclick = () => { S.niveau = n; atelier(); };
-    bloc.append(image, el('b', '', (n + 1) + ' · ' + info.nom + (n < S.debloque ? ' ✓' : '')), monstres,
+    texte.append(el('b', '', 'Niveau ' + (n + 1) + (n < S.debloque ? ' ✓' : '')), el('span', '', info.nom), monstres,
       el('small', '', info.gardien.nom), el('small', '', nombre(info.gardien.pv) + ' PV · prime ' + nombre(info.gardien.prime)), b);
-    grille.append(bloc);
+    bloc.append(image, texte);
+    parcours.append(bloc);
   }
-  z.append(tete, grille);
+  z.append(parcours);
+  // on arrive directement sur le niveau choisi
+  const ici = parcours.children[S.niveau];
+  z.scrollTop = ici.offsetTop - (z.clientHeight - ici.offsetHeight) / 2;
 }
 
 // ---------- Arbre des talents ----------
@@ -582,7 +581,7 @@ $('defi').onclick = () => choisirRelique(true);
 $('retour').onclick = atelier;
 $('ongletTalents').onclick = () => { onglet = 'talents'; atelier(); };
 $('ongletQuetes').onclick = () => { onglet = 'quetes'; atelier(); };
-$('ongletCartes').onclick = () => { onglet = 'cartes'; page = Math.floor(S.niveau / REGIONS.length); atelier(); };
+$('ongletCartes').onclick = () => { onglet = 'cartes'; atelier(); };
 $('loupe').onclick = () => { $('loupe').hidden = true; };
 $('muet').onclick = (e) => { Son.basculer(); e.target.textContent = Son.muet ? 'Son coupé' : 'Son activé'; };
 $('effacer').onclick = () => { if (confirm('Effacer la sauvegarde ?')) { S = sauvegardeNeuve(); sauver(); accueil(); } };
